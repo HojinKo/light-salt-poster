@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빛과 소금 봉사·전도 안내 만들기</title>
+<meta name="claude:search" content="교회 동아리의 매달 봉사·전도 일정 안내 이미지를 만드는 도구. 달을 고르면 봉사(매월 몇째 토요일)와 격주 주일 전도 날짜가 규칙대로 채워지고, 미색 바탕에 연두·하늘색 큰 날짜 숫자가 들어간 세로 포스터(2160×2700)를 바로 저장한다. 월간 일정 포스터, 교회 광고 이미지 만들기.">
+<style>
+@font-face {
+  font-family: 'PretendardLocal';
+  src: url('PretendardVariable.woff2') format('woff2-variations'), url('PretendardVariable.woff2') format('woff2'),
+       url('https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/woff2/PretendardVariable.woff2') format('woff2');
+  font-weight: 100 900;
+}
+:root { color-scheme: light; }
+* { box-sizing: border-box; min-width: 0; }
+body {
+  margin: 0; background: #e9e8e2; color: #2c2c2c;
+  font-family: 'PretendardLocal', Pretendard, 'Malgun Gothic', sans-serif;
+}
+.wrap { display: flex; gap: 28px; padding: 28px; justify-content: center; align-items: flex-start; }
+.panel { width: 400px; flex: none; background: #fff; border-radius: 16px; padding: 22px 22px 24px; }
+.savebox { border-top: 1px solid #eeede8; margin-top: 14px; padding-top: 16px; }
+.panel h1 { font-size: 19px; margin: 0 0 4px; }
+.panel .sub { font-size: 13px; color: #6f6f6f; margin: 0 0 18px; line-height: 1.55; }
+fieldset { border: 0; padding: 14px 0 0; margin: 0 0 14px; border-top: 1px solid #eeede8; }
+legend { font-size: 14.5px; font-weight: 700; padding-right: 8px; display: flex; align-items: center; gap: 8px; }
+legend i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+h3 { font-size: 13.5px; margin: 14px 0 2px; color: #333; }
+label { display: block; font-size: 12.5px; color: #666; margin: 8px 0 4px; }
+input[type=text], input[type=number], input[type=date], select {
+  width: 100%; padding: 9px 11px; border: 1px solid #ddd; border-radius: 9px;
+  font: inherit; font-size: 14.5px; background: #fafaf8; color: #222;
+}
+input:focus, select:focus { outline: 2px solid #8ab2df; border-color: transparent; background: #fff; }
+.row { display: flex; gap: 8px; }
+.row > div { flex: 1; }
+.hint { font-size: 12px; color: #737373; margin-top: 4px; line-height: 1.5; }
+.warn { font-size: 12px; color: #c0504d; margin-top: 4px; }
+.btns { display: flex; gap: 8px; margin-top: 8px; }
+button {
+  flex: 1; padding: 12px; border: 0; border-radius: 10px; font: inherit; font-size: 15px;
+  font-weight: 700; cursor: pointer;
+}
+.primary { background: #2f2f2f; color: #fff; }
+.ghost { background: #efeee8; color: #333; }
+.small { font-size: 12.5px; padding: 8px; font-weight: 600; }
+.preview { position: sticky; top: 28px; }
+canvas { width: min(540px, 100%); height: auto; border-radius: 6px; box-shadow: 0 4px 24px rgba(0,0,0,.12); display: block; }
+.cap { font-size: 12px; color: #666; text-align: center; margin-top: 10px; }
+.monthbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.monthbar .nav { flex: 0 0 48px; padding: 12px 0; font-size: 16px; }
+.ym { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 17px; font-weight: 700; }
+.ym input { width: 74px !important; text-align: center; font-size: 18px !important; font-weight: 700; padding: 8px 4px !important; }
+.ym #month { width: 54px !important; }
+.big { width: 100%; padding: 15px; font-size: 17px; }
+.saved { font-size: 12.5px; color: #4f7a2a; min-height: 18px; margin: 6px 0 10px; text-align: center; }
+.tag { font-size: 11.5px; font-weight: 500; color: #6b6b6b; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; vertical-align: 0; }
+details { margin-top: 6px; border-top: 1px solid #eeede8; padding-top: 12px; }
+summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #444; padding: 6px 0; }
+.check { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #444; }
+.overlay { position: fixed; inset: 0; background: rgba(20,20,20,.86); z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; }
+.overlay[hidden] { display: none; }
+.overlay img { max-width: 100%; max-height: 72vh; border-radius: 6px; -webkit-touch-callout: default; user-select: auto; }
+.overlay p { color: #fff; font-size: 15px; margin: 0; text-align: center; line-height: 1.5; }
+.overlay .btns { width: min(420px, 100%); }
+@media (max-width: 900px) {
+  .wrap { flex-direction: column; align-items: stretch; gap: 0; padding: 12px; max-width: 584px; margin: 0 auto; }
+  .panel { display: contents; }
+  .panel > * { order: 3; background: #fff; margin: 0; padding-left: 16px; padding-right: 16px; }
+  .panel > .body { padding-top: 2px; }
+  .panel > .head { order: 1; border-radius: 16px 16px 0 0; padding-top: 18px; }
+  .preview { order: 2; position: static; background: #fff; padding: 4px 16px 14px; }
+  .panel > .savebox { order: 4; border-radius: 0 0 16px 16px; padding-bottom: 20px; }
+  canvas { width: 100%; }
+  input[type=text], input[type=number], input[type=date], select { font-size: 16px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="panel">
+   <div class="head">
+    <h1>빛과 소금 안내 만들기</h1>
+    <p class="sub">달만 고르면 날짜가 규칙대로 채워져요. 확인하고 맨 아래 <b>이미지 저장</b>을 누르면 끝.</p>
+
+    <div class="monthbar">
+      <button class="ghost nav" id="prevMonth" title="이전 달">◀</button>
+      <div class="ym"><input type="number" id="year" aria-label="연도"><span>년</span><input type="number" id="month" min="1" max="12" aria-label="월"><span>월</span></div>
+      <button class="ghost nav" id="nextMonth" title="다음 달">▶</button>
+    </div>
+   </div>
+   <div class="body">
+    <fieldset>
+      <legend>이번 달 날짜 <span class="tag">쉬는 날이 있으면 직접 고치세요</span></legend>
+      <label><i class="dot" style="background:#bfca6c"></i><span id="aLbl">봉사 ①</span></label><input type="text" id="aDates">
+      <div class="warn" id="aWarn"></div>
+      <label><i class="dot" style="background:#bfca6c"></i><span id="bLbl">봉사 ②</span></label><input type="text" id="bDates">
+      <div class="warn" id="bWarn"></div>
+      <label><i class="dot" style="background:#8ab2df"></i><span id="eLbl">전도</span></label><input type="text" id="eDates">
+      <div class="warn" id="eWarn"></div>
+      <label>봉사 안내 한 줄 (예: * 1월 2일은 쉽니다 — 비우면 안 나옴)</label><input type="text" id="sNote">
+      <label>전도 안내 한 줄 (비우면 안 나옴)</label><input type="text" id="eNote">
+      <button class="ghost small" id="reauto" style="margin-top:10px;width:100%">날짜를 규칙대로 다시 채우기</button>
+    </fieldset>
+
+    <details>
+      <summary>고정 내용 고치기 (이름·장소·시간·규칙·로고)</summary>
+
+      <fieldset>
+        <legend>제목</legend>
+        <label>월 뒤에 붙는 말</label><input type="text" id="title">
+        <label class="check"><input type="checkbox" id="bold"> 글자 굵게</label>
+      </fieldset>
+
+      <fieldset>
+        <legend><i class="dot" style="background:#bfca6c"></i>봉사 ①</legend>
+        <label>이름</label><input type="text" id="aName">
+        <div class="row">
+          <div><label>몇째 주</label><select id="aNth"></select></div>
+          <div><label>요일</label><select id="aDow"></select></div>
+        </div>
+        <label>장소</label><input type="text" id="aPlace">
+        <label>시간</label><input type="text" id="aTime">
+      </fieldset>
+
+      <fieldset>
+        <legend><i class="dot" style="background:#bfca6c"></i>봉사 ②</legend>
+        <label>이름</label><input type="text" id="bName">
+        <div class="row">
+          <div><label>몇째 주</label><select id="bNth"></select></div>
+          <div><label>요일</label><select id="bDow"></select></div>
+        </div>
+        <label>장소</label><input type="text" id="bPlace">
+        <label>시간</label><input type="text" id="bTime">
+      </fieldset>
+
+      <fieldset>
+        <legend><i class="dot" style="background:#8ab2df"></i>전도 (격주 주일)</legend>
+        <label>기준 전도일 — 실제로 전도한 주일 하루</label>
+        <input type="date" id="eAnchor">
+        <div class="hint">이 날부터 2주 간격으로 그 달 주일을 찾아 줍니다.</div>
+        <label>이름 (날짜 위 검은 글씨)</label><input type="text" id="eName">
+        <label>설명 (날짜 아래 검은 글씨)</label><input type="text" id="ePlace">
+        <label>시간 (색 글씨)</label><input type="text" id="eTime">
+      </fieldset>
+
+      <fieldset>
+        <legend>아래 정보·로고</legend>
+        <label>아래 첫째 줄 (비우면 안 나옴)</label><input type="text" id="foot1">
+        <label>아래 연두색 줄 (비우면 안 나옴)</label><input type="text" id="foot2">
+        <label>오른쪽 위 로고 (사진 파일, 없으면 아무것도 안 나옴)</label>
+        <div class="btns">
+          <button class="ghost small" id="logoBtn">로고 고르기</button>
+          <button class="ghost small" id="logoClear">기본으로</button>
+        </div>
+        <input type="file" id="logoFile" accept="image/*" hidden>
+      </fieldset>
+
+      <button class="ghost small" id="resetAll" style="width:100%;margin-top:4px">처음 설정으로 되돌리기</button>
+      <div class="hint" id="resetHint"></div>
+    </details>
+   </div>
+
+    <div class="savebox">
+      <button class="primary big" id="save">이미지 저장</button>
+      <div class="saved" id="savedMsg"></div>
+    </div>
+  </div>
+
+  <div class="preview">
+    <canvas id="cv" width="2160" height="2700"></canvas>
+    <div class="cap">2160 × 2700 고해상도 (인스타 세로 4:5)</div>
+  </div>
+</div>
+
+<div class="overlay" id="shot" hidden>
+  <img id="shotImg" alt="저장할 안내 이미지">
+  <p id="shotMsg">이미지를 <b>길게 눌러</b> '사진에 저장'(또는 '이미지 저장')을 고르세요.</p>
+  <div class="btns">
+    <button class="primary" id="shotShare" hidden>사진 저장·공유</button>
+    <button class="ghost" id="shotFile">파일로 저장</button>
+    <button class="ghost" id="shotClose">닫기</button>
+  </div>
+</div>
+
+<script>
+const W = 1080, H = 1350, SCALE = 2;
+const C = {
+  bg: '#f4f3ee', ink: '#222222', ink2: '#333333', line: '#4a4a4a', soft: '#d2d1c9',
+  green: '#bfca6c', monthGreen: '#7f8a30', greenText: '#86923a', blue: '#8ab2df', blueText: '#5b8dc9'
+};
+const FONT = "PretendardLocal, Pretendard, 'Malgun Gothic', sans-serif";
+const MONTHS = ['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
+const DOW = ['일','월','화','수','목','금','토'];
+const NTH = [['1','첫째'],['2','둘째'],['3','셋째'],['4','넷째'],['5','다섯째'],['-1','마지막']];
+const KEY = 'light-salt-serve-evangel-v10';
+
+const now = new Date();
+const nextM = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+const DEFAULTS = {
+  year: nextM.getFullYear(), month: nextM.getMonth() + 1, title: '빛과 소금 안내',
+  aName: '미혼모 자립키트 봉사', aNth: '1', aDow: '6', aPlace: '주사랑공동체 (예장대신)', aTime: '토요일 10:00 ~ 12:00',
+  bName: '영등포역 노숙인 배식 봉사', bNth: '4', bDow: '6', bPlace: '옹달샘 드롭인센터 (예장고신)', bTime: '토요일 11:00 ~ 12:30',
+  sNote: '',
+  eAnchor: '2027-01-10', eName: '신림역 일대 노방전도', ePlace: '자필편지와 말씀카드 세트  /  30분 진행', eTime: '격주 주일  /  1차 11:00   2차 13:00',
+  eNote: '',
+  foot1: '빛과 소금 동아리  |  봉사 & 전도',
+  foot2: '셀 리더에게 문의주세요',
+  bold: true,
+  logo: ''
+};
+
+const $ = id => document.getElementById(id);
+const textFields = ['year','month','title','aName','aPlace','aTime','bName','bPlace','bTime','sNote','eAnchor','eName','eTime','ePlace','eNote','foot1','foot2','aDates','bDates','eDates'];
+const selFields = ['aNth','aDow','bNth','bDow'];
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+let state = Object.assign({}, DEFAULTS, saved);
+let logoImg = null;
+
+// ---------- 날짜 규칙 ----------
+function nthWeekday(y, m, nth, dow) {
+  const last = new Date(y, m, 0).getDate();
+  const days = [];
+  for (let d = 1; d <= last; d++) if (new Date(y, m - 1, d).getDay() === dow) days.push(d);
+  if (nth === -1) return [days[days.length - 1]];
+  return days[nth - 1] ? [days[nth - 1]] : [];
+}
+function biweeklySundays(y, m, anchorStr) {
+  const a = anchorStr ? new Date(anchorStr + 'T00:00:00') : null;
+  if (!a || isNaN(a)) return [];
+  const last = new Date(y, m, 0).getDate();
+  const out = [];
+  for (let d = 1; d <= last; d++) {
+    const t = new Date(y, m - 1, d);
+    if (t.getDay() !== 0) continue;
+    const diff = Math.round((t - a) / 86400000);
+    if (((diff % 14) + 14) % 14 === 0) out.push(d);
+  }
+  return out;
+}
+function autoDates() {
+  const y = parseInt($('year').value) || DEFAULTS.year, m = Math.min(12, Math.max(1, parseInt($('month').value) || 1));
+  $('aDates').value = nthWeekday(y, m, +$('aNth').value, +$('aDow').value).join(', ');
+  $('bDates').value = nthWeekday(y, m, +$('bNth').value, +$('bDow').value).join(', ');
+  $('eDates').value = biweeklySundays(y, m, $('eAnchor').value).join(', ');
+}
+function parseDates(str, y, m, warnEl) {
+  const last = new Date(y, m, 0).getDate();
+  const nums = (String(str).match(/\d+/g) || []).map(Number);
+  const bad = nums.filter(n => n < 1 || n > last);
+  warnEl.textContent = bad.length ? `${m}월에 없는 날짜: ${bad.join(', ')} (빼고 그립니다)` : '';
+  return [...new Set(nums.filter(n => n >= 1 && n <= last))].sort((a, b) => a - b);
+}
+
+// ---------- 폼 ----------
+function initSelects() {
+  ['aNth','bNth'].forEach(id => $(id).innerHTML = NTH.map(([v, t]) => `<option value="${v}">${t}</option>`).join(''));
+  ['aDow','bDow'].forEach(id => $(id).innerHTML = DOW.map((t, i) => `<option value="${i}">${t}요일</option>`).join(''));
+}
+function loadForm() {
+  $('bold').checked = !!state.bold;
+  textFields.concat(selFields).forEach(f => { if (state[f] !== undefined) $(f).value = state[f]; });
+  if (state.aDates === undefined) autoDates();
+  if (state.logo) { logoImg = new Image(); logoImg.onload = draw; logoImg.src = state.logo; }
+}
+function readForm() {
+  textFields.concat(selFields).forEach(f => state[f] = $(f).value);
+  state.bold = $('bold').checked;
+  state.year = parseInt(state.year) || DEFAULTS.year;
+  state.month = Math.min(12, Math.max(1, parseInt(state.month) || 1));
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+// ---------- 그리기 도구 ----------
+const font = (w, s) => `${state.bold ? Math.min(900, w + 200) : w} ${s}px ${FONT}`;
+function spaced(ctx, px) { if ('letterSpacing' in ctx) ctx.letterSpacing = px + 'px'; }
+function fitText(ctx, text, x, y, maxW) {
+  const w = ctx.measureText(text).width;
+  if (w > maxW) { ctx.save(); ctx.translate(x, y); ctx.scale(maxW / w, 1); ctx.fillText(text, 0, 0); ctx.restore(); }
+  else ctx.fillText(text, x, y);
+}
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function hr(ctx, y) { ctx.fillStyle = C.line; ctx.fillRect(152, y, W - 304, 2.5); }
+
+function drawLogo(ctx) {
+  // 로고 사진을 올렸을 때만 오른쪽 위에 그림 (기본은 아무것도 없음)
+  if (!(logoImg && logoImg.complete)) return;
+  const cx = 986, cy = 94, r = 38;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
+  const s = Math.max((r * 2) / logoImg.width, (r * 2) / logoImg.height);
+  ctx.drawImage(logoImg, cx - logoImg.width * s / 2, cy - logoImg.height * s / 2, logoImg.width * s, logoImg.height * s);
+  ctx.restore();
+}
+
+function pill(ctx, y, label, color, dry) {
+  ctx.font = font(700, 38); spaced(ctx, 6);
+  const lw = ctx.measureText(label).width + 170, lh = 66;
+  if (!dry) {
+    ctx.fillStyle = color; roundRect(ctx, (W - lw) / 2, y, lw, lh, lh / 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(label, W / 2 + 1.5, y + lh / 2 + 2); ctx.textBaseline = 'alphabetic';
+  }
+  return lh;
+}
+
+// 큰 숫자 줄: 가운데 cx, 폭 maxW 안에 맞춤. 그린 높이 반환
+function bigNumbers(ctx, list, cx, y, maxSize, maxW, color, dry, gapRatio = 0.34) {
+  const items = list.length ? list.map(String) : ['—'];
+  let size = maxSize, ws, gap, total;
+  const measure = () => { ctx.font = font(800, size); spaced(ctx, -4); ws = items.map(t => ctx.measureText(t).width); gap = size * gapRatio; total = ws.reduce((a, b) => a + b, 0) + gap * (items.length - 1); };
+  measure();
+  while (total > maxW && size > 60) { size -= 4; measure(); }
+  const capH = size * 0.72;
+  if (!dry) {
+    let x = cx - total / 2;
+    ctx.fillStyle = color; ctx.textAlign = 'left';
+    items.forEach((t, i) => { ctx.fillText(t, x, y + capH); x += ws[i] + gap; });
+  }
+  return capH;
+}
+
+// 봉사·전도 공통 칸: 검은 이름 → 큰 날짜 → 검은 설명 → 색 시간. 높이 반환
+function column(ctx, it, cx, top, colW, color, textColor, dry) {
+  let cy = top;
+  if (!dry) { ctx.font = font(700, 38); spaced(ctx, -0.8); ctx.textAlign = 'center'; ctx.fillStyle = C.ink; fitText(ctx, it.name, cx, cy + 34, colW); }
+  cy += 84;
+  cy += bigNumbers(ctx, it.dates, cx, cy, 156, colW, color, dry, it.gap) + 62;
+  if (!dry) {
+    ctx.font = font(600, 32); spaced(ctx, -0.6); ctx.textAlign = 'center';
+    ctx.fillStyle = C.ink2; fitText(ctx, it.place, cx, cy, colW);
+    ctx.font = font(700, 32); ctx.fillStyle = textColor; fitText(ctx, it.time, cx, cy + 48, colW);
+  }
+  return cy + 48 - top;
+}
+
+// ---------- 배치 ----------
+function layout(ctx, dry, A, B, E) {
+  let y = 0;
+  // 영문 달
+  const pillH = 92;
+  if (!dry) {
+    ctx.fillStyle = C.blue;
+    const my = pillH / 2 - 20;  // 영문 달만 살짝 위로
+    ctx.beginPath(); ctx.ellipse(W / 2, my, 170, pillH / 2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = font(800, 40); spaced(ctx, 1);
+    ctx.fillText(MONTHS[state.month - 1], W / 2, my + 2);
+    ctx.textBaseline = 'alphabetic';
+  }
+  y += pillH + 100;
+
+  // 제목: [1]월 봉사 전도 안내
+  if (!dry) {
+    const parts = [
+      { t: `${state.month}`, w: 800, c: C.monthGreen }, { t: `월 ${state.title}`, w: 700, c: C.ink }
+    ];
+    let size = 88;
+    const total = s => parts.reduce((a, p) => { ctx.font = font(p.w, s); spaced(ctx, -1.5); return a + ctx.measureText(p.t).width; }, 0);
+    while (total(size) > 880 && size > 34) size -= 2;
+    let x = (W - total(size)) / 2; ctx.textAlign = 'left';
+    parts.forEach(p => { ctx.font = font(p.w, size); spaced(ctx, -1.5); ctx.fillStyle = p.c; ctx.fillText(p.t, x, y); x += ctx.measureText(p.t).width; });
+  }
+  y += 44;
+  if (!dry) hr(ctx, y);
+  y += 40;
+
+  // ===== 봉사 =====
+  y += pill(ctx, y, '봉사', C.green, dry) + 40;
+  const cols = [A, B].sort((p, q) => (p.dates[0] || 99) - (q.dates[0] || 99));
+  const colX = [W / 2 - 250, W / 2 + 250], colW = 460;
+  const top = y;
+  let colH = 0;
+  cols.forEach((it, i) => {
+    colH = Math.max(colH, column(ctx, it, colX[i], top, colW, C.green, C.greenText, dry));
+  });
+  if (!dry) { ctx.fillStyle = C.soft; ctx.fillRect(W / 2 - 1, top + 6, 2, colH - 12); }
+  y += colH;
+  if (state.sNote.trim()) {
+    if (!dry) { ctx.font = font(600, 30); spaced(ctx, -0.5); ctx.textAlign = 'center'; ctx.fillStyle = C.greenText; fitText(ctx, state.sNote, W / 2, y + 54, 900); }
+    y += 54;
+  }
+  y += 46;
+
+  // ===== 전도 =====
+  y += pill(ctx, y, '전도', C.blue, dry) + 40;
+  y += column(ctx, { name: state.eName, dates: E, place: state.ePlace, time: state.eTime, gap: 0.5 }, W / 2, y, 820, C.blue, C.blueText, dry);
+  if (state.eNote.trim()) {
+    if (!dry) { ctx.font = font(600, 30); spaced(ctx, -0.5); ctx.textAlign = 'center'; ctx.fillStyle = C.blueText; fitText(ctx, state.eNote, W / 2, y + 54, 900); }
+    y += 54;
+  }
+  // ===== 아래 정보 (비어 있으면 아래 줄도 그리지 않음) =====
+  const foots = [
+    { t: state.foot1, w: 700, s: 32, c: C.ink, gap: 44 },
+    { t: state.foot2, w: 600, s: 26, c: C.greenText, gap: 0 }
+  ].filter(f => f.t.trim());
+  if (!foots.length) return y;
+  y += 44;
+  if (!dry) hr(ctx, y);
+  y += 58;
+  foots.forEach((f, i) => {
+    if (!dry) { ctx.font = font(f.w, f.s); spaced(ctx, -0.5); ctx.textAlign = 'center'; ctx.fillStyle = f.c; fitText(ctx, f.t, W / 2, y, 880); }
+    if (i < foots.length - 1) y += f.gap;
+  });
+  return y;
+}
+
+function draw() {
+  readForm();
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  const y = state.year, m = state.month;
+  const A = { name: state.aName, place: state.aPlace, time: state.aTime, dates: parseDates(state.aDates, y, m, $('aWarn')) };
+  const B = { name: state.bName, place: state.bPlace, time: state.bTime, dates: parseDates(state.bDates, y, m, $('bWarn')) };
+  const E = parseDates(state.eDates, y, m, $('eWarn'));
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  drawLogo(ctx);
+  const total = layout(ctx, true, A, B, E);
+  const fit = Math.min(1, (H - 116) / total);  // 내용이 길면 전체를 살짝 줄여 한 장에 맞춤
+  const top = Math.max(58, (H - total * fit) / 2 + 4);
+  ctx.save(); ctx.translate(W / 2 * (1 - fit), top); ctx.scale(fit, fit); layout(ctx, false, A, B, E); ctx.restore();
+}
+
+// ---------- 이벤트 ----------
+initSelects();
+loadForm();
+textFields.forEach(f => $(f).addEventListener('input', draw));
+['year','month','eAnchor'].forEach(f => $(f).addEventListener('input', () => { autoDates(); draw(); }));
+selFields.forEach(f => $(f).addEventListener('change', () => { autoDates(); draw(); }));
+function moveMonth(step) {
+  let y = parseInt($('year').value), m = parseInt($('month').value) + step;
+  if (m > 12) { m = 1; y++; }
+  if (m < 1) { m = 12; y--; }
+  $('year').value = y; $('month').value = m; $('sNote').value = ''; $('eNote').value = '';
+  $('savedMsg').textContent = '';
+  autoDates(); draw();
+}
+$('nextMonth').onclick = () => moveMonth(1);
+$('prevMonth').onclick = () => moveMonth(-1);
+$('reauto').onclick = () => { autoDates(); draw(); };
+// 되돌리기: 확인 창 대신 한 번 더 누르기 (폰 페이지에서는 확인 창이 막혀 있음)
+let resetArmed = false;
+$('resetAll').onclick = () => {
+  if (!resetArmed) {
+    resetArmed = true;
+    $('resetAll').textContent = '한 번 더 누르면 모두 지우고 처음 설정으로 돌아가요';
+    setTimeout(() => { resetArmed = false; $('resetAll').textContent = '처음 설정으로 되돌리기'; }, 5000);
+    return;
+  }
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  location.reload();
+};
+
+// 저장: PC는 바로 다운로드, 폰(또는 클로드 페이지)은 이미지를 띄워 길게 눌러 저장·공유
+const inClaude = !!(window.claude && window.claude.use);
+const isPhone = window.matchMedia('(pointer: coarse)').matches;
+let downloads = null, shotBlob = null, shotUrl = '';
+if (inClaude) window.claude.use('downloads').then(d => { downloads = d; }).catch(() => {});
+const fileName = () => `빛과소금-봉사전도-${state.year}-${String(state.month).padStart(2, '0')}.png`;
+$('save').onclick = () => {
+  draw();
+  if (!inClaude && !isPhone) {
+    plainDownload();
+    $('savedMsg').textContent = `✓ ${fileName()} — '다운로드' 폴더에 저장했어요`;
+    return;
+  }
+  $('cv').toBlob(b => {
+    shotBlob = b;
+    if (shotUrl) URL.revokeObjectURL(shotUrl);
+    shotUrl = URL.createObjectURL(b);
+    $('shotImg').src = shotUrl;
+    $('shotFile').hidden = inClaude && !downloads;
+    const f = new File([b], fileName(), { type: 'image/png' });
+    $('shotShare').hidden = inClaude || !(navigator.canShare && navigator.canShare({ files: [f] }));
+    $('shotMsg').innerHTML = "이미지를 <b>길게 눌러</b> '사진에 저장'(또는 '이미지 저장')을 고르세요.";
+    $('shot').hidden = false;
+  }, 'image/png');
+};
+$('shotClose').onclick = () => { $('shot').hidden = true; };
+function plainDownload() {
+  const a = document.createElement('a');
+  a.download = fileName();
+  a.href = $('cv').toDataURL('image/png'); a.click();
+}
+$('shotShare').onclick = async () => {
+  try {
+    await navigator.share({ files: [new File([shotBlob], fileName(), { type: 'image/png' })] });
+  } catch (e) {}
+};
+$('shotFile').onclick = async () => {
+  if (!shotBlob) return;
+  if (!inClaude) { plainDownload(); $('shotMsg').textContent = `✓ ${fileName()} 파일로 저장했어요`; return; }
+  if (!downloads) return;
+  try {
+    await downloads.save({ filename: fileName(), data: shotBlob });
+    $('shotMsg').textContent = `✓ ${fileName()} 파일로 저장했어요`;
+  } catch (e) {
+    $('shotMsg').textContent = '파일 저장이 안 됐어요. 이미지를 길게 눌러 저장해 주세요.';
+  }
+};
+// 날짜 칸 이름표를 봉사 이름에 맞춤
+function syncLabels() {
+  $('aLbl').textContent = $('aName').value || '봉사 ①';
+  $('bLbl').textContent = $('bName').value || '봉사 ②';
+  $('eLbl').textContent = $('eName').value || '전도';
+}
+['aName','bName','eName'].forEach(f => $(f).addEventListener('input', syncLabels));
+syncLabels();
+$('logoBtn').onclick = () => $('logoFile').click();
+$('logoFile').onchange = e => {
+  const file = e.target.files[0]; if (!file) return;
+  const r = new FileReader();
+  r.onload = () => { state.logo = r.result; logoImg = new Image(); logoImg.onload = draw; logoImg.src = r.result; };
+  r.readAsDataURL(file);
+};
+$('bold').addEventListener('change', draw);
+$('logoClear').onclick = () => { state.logo = ''; logoImg = null; draw(); };
+
+Promise.all([500, 600, 700, 800, 900].map(w => document.fonts.load(font(w, 40), '가0A'))).finally(draw);
+draw();
+</script>
+</body>
+</html>
