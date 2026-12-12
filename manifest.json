@@ -1,15 +1,19 @@
 {
+  "id": "/light-salt-poster/",
   "name": "빛과 소금 안내 만들기",
-  "short_name": "빛과소금 안내",
-  "description": "매달 봉사·전도 일정 안내 이미지를 만드는 앱",
+  "short_name": "빛과소금",
+  "description": "매달 봉사와 전도 일정 안내 이미지를 만드는 앱",
   "lang": "ko",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/light-salt-poster/",
+  "scope": "/light-salt-poster/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#e9e8e2",
   "theme_color": "#e9e8e2",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-192-maskable.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

@@ -542,6 +542,11 @@ if (location.protocol === 'https:' && !inClaude && !standalone) {
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; });
   window.addEventListener('appinstalled', () => { $('installBtn').hidden = true; });
   if (/iPhone|iPad|iPod/.test(navigator.userAgent)) $('iosHint').hidden = false;
+  else if (/Android/.test(navigator.userAgent)) setTimeout(() => {
+    if (installEvt) return;
+    $('iosHint').innerHTML = "설치 버튼이 안 나오거나 '설치할 수 없음'이 뜨면: 크롬 오른쪽 위 <b>⋮</b> → <b>'홈 화면에 추가'</b>를 누르세요. 아이콘이 생기고 앱처럼 열려요.";
+    $('iosHint').hidden = false;
+  }, 3000);
 }
 $('installBtn').onclick = async () => {
   if (!installEvt) return;
