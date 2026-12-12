@@ -3,6 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#e9e8e2">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="빛과소금 안내">
 <title>빛과 소금 봉사·전도 안내 만들기</title>
 <meta name="claude:search" content="교회 동아리의 매달 봉사·전도 일정 안내 이미지를 만드는 도구. 달을 고르면 봉사(매월 몇째 토요일)와 격주 주일 전도 날짜가 규칙대로 채워지고, 미색 바탕에 연두·하늘색 큰 날짜 숫자가 들어간 세로 포스터(2160×2700)를 바로 저장한다. 월간 일정 포스터, 교회 광고 이미지 만들기.">
 <style>
@@ -20,6 +27,9 @@ body {
 }
 .wrap { display: flex; gap: 28px; padding: 28px; justify-content: center; align-items: flex-start; }
 .panel { width: 400px; flex: none; background: #fff; border-radius: 16px; padding: 22px 22px 24px; }
+.install { width: 100%; margin: 0 0 14px; background: #eef2d6; color: #4f5a17; }
+.install[hidden], #iosHint[hidden] { display: none; }
+#iosHint { margin: -6px 0 14px; font-size: 13px; color: #555; line-height: 1.55; background: #f6f6f2; border-radius: 10px; padding: 10px 12px; }
 .savebox { border-top: 1px solid #eeede8; margin-top: 14px; padding-top: 16px; }
 .panel h1 { font-size: 19px; margin: 0 0 4px; }
 .panel .sub { font-size: 13px; color: #6f6f6f; margin: 0 0 18px; line-height: 1.55; }
@@ -85,6 +95,8 @@ summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #444; paddi
     <h1>빛과 소금 안내 만들기</h1>
     <p class="sub">달만 고르면 날짜가 규칙대로 채워져요. 확인하고 맨 아래 <b>이미지 저장</b>을 누르면 끝.</p>
 
+    <button class="install" id="installBtn" hidden>폰에 앱으로 설치하기</button>
+    <div id="iosHint" hidden>아이폰은 사파리 아래쪽 <b>공유 버튼(□↑)</b> → <b>'홈 화면에 추가'</b>를 누르면 앱처럼 설치돼요.</div>
     <div class="monthbar">
       <button class="ghost nav" id="prevMonth" title="이전 달">◀</button>
       <div class="ym"><input type="number" id="year" aria-label="연도"><span>년</span><input type="number" id="month" min="1" max="12" aria-label="월"><span>월</span></div>
@@ -521,6 +533,22 @@ $('logoFile').onchange = e => {
 };
 $('bold').addEventListener('change', draw);
 $('logoClear').onclick = () => { state.logo = ''; logoImg = null; draw(); };
+
+// 앱 설치 (공개 웹 주소에서만): 크롬은 설치 버튼, 아이폰은 안내 문구
+const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+let installEvt = null;
+if (location.protocol === 'https:' && !inClaude && !standalone) {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; });
+  window.addEventListener('appinstalled', () => { $('installBtn').hidden = true; });
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) $('iosHint').hidden = false;
+}
+$('installBtn').onclick = async () => {
+  if (!installEvt) return;
+  installEvt.prompt();
+  try { await installEvt.userChoice; } catch (e) {}
+  installEvt = null; $('installBtn').hidden = true;
+};
 
 Promise.all([500, 600, 700, 800, 900].map(w => document.fonts.load(font(w, 40), '가0A'))).finally(draw);
 draw();
