@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="빛과소금 안내">
 <title>빛과 소금 봉사·전도 안내 만들기</title>
-<meta name="claude:search" content="교회 동아리의 매달 봉사·전도 일정 안내 이미지를 만드는 도구. 달을 고르면 봉사(매월 몇째 토요일)와 격주 주일 전도 날짜가 규칙대로 채워지고, 미색 바탕에 연두·하늘색 큰 날짜 숫자가 들어간 세로 포스터(2160×2700)를 바로 저장한다. 월간 일정 포스터, 교회 광고 이미지 만들기.">
+<meta name="claude:search" content="교회 동아리의 매달 봉사·전도 일정 안내와 카톡방용 주간 봉사 포스터(자립키트·배식)를 만드는 도구. 달을 고르면 봉사(매월 몇째 토요일)와 격주 주일 전도 날짜가 규칙대로 채워지고, 미색 바탕에 연두·하늘색 큰 날짜 숫자가 들어간 세로 포스터(2160×2700)를 바로 저장한다. 월간 일정 포스터, 교회 광고 이미지 만들기.">
 <style>
 @font-face {
   font-family: 'PretendardLocal';
@@ -25,6 +25,7 @@ body {
   margin: 0; background: #e9e8e2; color: #2c2c2c;
   font-family: 'PretendardLocal', Pretendard, 'Malgun Gothic', sans-serif;
 }
+[hidden] { display: none !important; }
 .wrap { display: flex; gap: 28px; padding: 28px; justify-content: center; align-items: flex-start; }
 .panel { width: 400px; flex: none; background: #fff; border-radius: 16px; padding: 22px 22px 24px; }
 .install { width: 100%; margin: 0 0 14px; background: #eef2d6; color: #4f5a17; }
@@ -58,6 +59,9 @@ button {
 .preview { position: sticky; top: 28px; }
 canvas { width: min(540px, 100%); height: auto; border-radius: 6px; box-shadow: 0 4px 24px rgba(0,0,0,.12); display: block; }
 .cap { font-size: 12px; color: #666; text-align: center; margin-top: 10px; }
+.tabs { display: flex; gap: 4px; background: #efeee8; border-radius: 12px; padding: 4px; margin-bottom: 14px; }
+.tabs button { padding: 11px 4px; font-size: 14.5px; background: transparent; color: #5f5f5f; border-radius: 9px; }
+.tabs button[aria-pressed="true"] { background: #fff; color: #222; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
 .monthbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .monthbar .nav { flex: 0 0 48px; padding: 12px 0; font-size: 16px; }
 .ym { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 17px; font-weight: 700; }
@@ -93,17 +97,54 @@ summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #444; paddi
   <div class="panel">
    <div class="head">
     <h1>빛과 소금 안내 만들기</h1>
-    <p class="sub">달만 고르면 날짜가 규칙대로 채워져요. 확인하고 맨 아래 <b>이미지 저장</b>을 누르면 끝.</p>
+    <p class="sub"><span id="subText">달만 고르면 날짜가 규칙대로 채워져요.</span> 확인하고 맨 아래 <b>이미지 저장</b>을 누르면 끝.</p>
 
     <button class="install" id="installBtn" hidden>폰에 앱으로 설치하기</button>
     <div id="iosHint" hidden>아이폰은 사파리 아래쪽 <b>공유 버튼(□↑)</b> → <b>'홈 화면에 추가'</b>를 누르면 앱처럼 설치돼요.</div>
-    <div class="monthbar">
+    <div class="tabs" role="group" aria-label="만들 포스터">
+      <button data-mode="month" aria-pressed="true">월간 안내</button>
+      <button data-mode="kit" aria-pressed="false">자립키트</button>
+      <button data-mode="meal" aria-pressed="false">배식</button>
+    </div>
+    <div class="monthbar" id="weekBar" hidden>
+      <button class="ghost nav" id="prevWeek" title="이전 봉사 날짜">◀</button>
+      <div class="ym" id="weekLabel"></div>
+      <button class="ghost nav" id="nextWeek" title="다음 봉사 날짜">▶</button>
+    </div>
+    <div class="monthbar" id="monthBar">
       <button class="ghost nav" id="prevMonth" title="이전 달">◀</button>
       <div class="ym"><input type="number" id="year" aria-label="연도"><span>년</span><input type="number" id="month" min="1" max="12" aria-label="월"><span>월</span></div>
       <button class="ghost nav" id="nextMonth" title="다음 달">▶</button>
     </div>
    </div>
-   <div class="body">
+   <div class="body" id="weekBody" hidden>
+    <fieldset>
+      <legend>봉사 날짜 <span class="tag">날짜가 바뀌면 직접 고르세요</span></legend>
+      <input type="date" id="wDate" aria-label="봉사 날짜" style="margin-top:8px">
+      <div class="hint">정해진 주(자립키트 첫째, 배식 넷째 토요일)의 다음 날짜가 자동으로 들어가요.</div>
+    </fieldset>
+    <details>
+      <summary>글자 고치기 (시간·장소·출발·준비물)</summary>
+      <label>제목</label><input type="text" data-w="title">
+      <label>제목 아래 한 줄</label><input type="text" data-w="intro">
+      <div class="row">
+        <div><label>봉사 시간</label><input type="text" data-w="time"></div>
+        <div><label>장소</label><input type="text" data-w="place"></div>
+      </div>
+      <div class="row">
+        <div><label>출발 시간</label><input type="text" data-w="go"></div>
+        <div><label>출발 장소</label><input type="text" data-w="goPlace"></div>
+      </div>
+      <div class="row">
+        <div><label>준비물 (큰 글씨)</label><input type="text" data-w="prep"></div>
+        <div><label>준비물 설명</label><input type="text" data-w="prepText"></div>
+      </div>
+      <label>아래 첫째 줄</label><input type="text" data-w="vote">
+      <label>아래 연두색 줄</label><input type="text" data-w="club">
+      <button class="ghost small" id="weekReset" style="width:100%;margin-top:12px">이 포스터 글자를 처음대로</button>
+    </details>
+   </div>
+   <div class="body" id="monthBody">
     <fieldset>
       <legend>이번 달 날짜 <span class="tag">쉬는 날이 있으면 직접 고치세요</span></legend>
       <label><i class="dot" style="background:#bfca6c"></i><span id="aLbl">봉사 ①</span></label><input type="text" id="aDates">
@@ -423,7 +464,78 @@ function layout(ctx, dry, A, B, E) {
   return y;
 }
 
+// ========== 주간 봉사 포스터 (카톡방용) ==========
+const WKEY = 'light-salt-weekly-v1';
+const VOTE = '참석 가능하신 분들은 투표 부탁드려요! :)', CLUB = '빛과 소금 동아리  |  봉사 & 전도';
+const WEEKLY = {
+  kit: { title: '미혼모 자립키트 봉사', intro: '홀로 아이를 키우는 미혼모들에게 따뜻한 마음을 전해요',
+    time: '10:00 ~ 12:00', place: '주사랑공동체 (난곡)', go: '9:15', goPlace: '맥도날드 앞',
+    prep: '1365', prepText: '가입 (봉사시간)', vote: VOTE, club: CLUB },
+  meal: { title: '노숙인 배식 봉사', intro: '소외된 이웃에게 따뜻한 마음을 전해요',
+    time: '11:00 ~ 12:30', place: '옹달샘 드롭인센터', go: '10:00', goPlace: '교회 로비',
+    prep: 'VMS', prepText: '가입 (봉사시간 적립)', vote: VOTE, club: CLUB }
+};
+let mode = 'month', wSaved = {};
+try { wSaved = JSON.parse(localStorage.getItem(WKEY) || '{}'); } catch (e) {}
+const wDates = { kit: null, meal: null };  // 날짜는 저장하지 않음: 열 때마다 다음 봉사일
+const week = id => Object.assign({}, WEEKLY[id], wSaved[id]);
+
+// 봉사일 찾기 (주·요일 규칙은 월간 안내의 봉사 ①·②와 같은 것을 씀). dir 1: from 이후, -1: from 이전
+function serviceDay(id, from, dir) {
+  const k = id === 'kit' ? 'a' : 'b';
+  for (let i = 0; i < 14; i++) {
+    const f = new Date(from.getFullYear(), from.getMonth() + i * dir, 1);
+    const [d] = nthWeekday(f.getFullYear(), f.getMonth() + 1, +state[k + 'Nth'], +state[k + 'Dow']);
+    if (!d) continue;
+    const day = new Date(f.getFullYear(), f.getMonth(), d);
+    if (dir > 0 ? day >= from : day <= from) return day;
+  }
+  return from;
+}
+const addDay = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+function wText(ctx, t, x, y, w, size, color, sp = -0.6, maxW = 900) {
+  const set = () => { ctx.font = `${w} ${size}px ${FONT}`; };
+  ctx.letterSpacing = sp + 'px'; set();
+  while (ctx.measureText(t).width > maxW && size > 14) { size--; set(); }
+  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.fillText(t, x, y);
+}
+function wPill(ctx, cx, y, label, color, w) {
+  ctx.fillStyle = color; roundRect(ctx, cx - w / 2, y, w, 66, 33); ctx.fill();
+  ctx.textBaseline = 'middle'; wText(ctx, label, cx + 1.5, y + 35, 900, 38, '#fff', 6); ctx.textBaseline = 'alphabetic';
+}
+function drawWeek() {
+  const p = week(mode), d = wDates[mode], ctx = $('cv').getContext('2d'), M = W / 2, L = M - 250, R = M + 250;
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  drawLogo(ctx);
+  ctx.fillStyle = C.blue; ctx.beginPath(); ctx.ellipse(M, 88, 170, 46, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.textBaseline = 'middle'; wText(ctx, 'NOTICE', M, 90, 900, 40, '#fff', 1); ctx.textBaseline = 'alphabetic';
+  wText(ctx, p.title, M, 248, 900, 88, C.ink, -1.5, 880);
+  wText(ctx, p.intro, M, 316, 700, 32, C.ink2);
+  hr(ctx, 362);
+  wPill(ctx, M, 408, '봉사', C.green, 248);
+  // 이번 주 토요일 (N일)
+  const parts = [[`이번 주 ${DOW[d.getDay()]}요일 `, C.ink], [`(${d.getDate()}일)`, C.monthGreen]];
+  ctx.font = `900 50px ${FONT}`; ctx.letterSpacing = '-0.8px'; ctx.textAlign = 'left';
+  let x = (W - parts.reduce((a, [t]) => a + ctx.measureText(t).width, 0)) / 2;
+  parts.forEach(([t, c]) => { ctx.fillStyle = c; ctx.fillText(t, x, 552); x += ctx.measureText(t).width; });
+  wText(ctx, p.time, M, 698, 900, 124, C.green, -3, 860);
+  wText(ctx, p.place, M, 770, 800, 36, C.greenText);
+  wPill(ctx, L, 836, '함께 출발', C.blue, 270); wPill(ctx, R, 836, '준비물', C.blue, 270);
+  ctx.fillStyle = C.soft; ctx.fillRect(M - 1, 842, 2, 270);
+  wText(ctx, p.go, L, 1038, 900, 112, C.blue, -4, 440);
+  wText(ctx, p.prep, R, 1038, 900, 112, C.blue, -4, 440);
+  wText(ctx, p.goPlace, L, 1104, 800, 34, C.ink2, -0.6, 440);
+  wText(ctx, p.prepText, R, 1104, 800, 34, C.ink2, -0.6, 440);
+  hr(ctx, 1176);
+  wText(ctx, p.vote, M, 1240, 900, 36, C.ink);
+  wText(ctx, p.club, M, 1290, 800, 26, C.greenText);
+}
+
 function draw() {
+  if (mode !== 'month') return drawWeek();
   readForm();
   const cv = $('cv'), ctx = cv.getContext('2d');
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
@@ -456,6 +568,39 @@ function moveMonth(step) {
 $('nextMonth').onclick = () => moveMonth(1);
 $('prevMonth').onclick = () => moveMonth(-1);
 $('reauto').onclick = () => { autoDates(); draw(); };
+// 포스터 고르기 탭 + 주간 포스터
+const weekInputs = [...document.querySelectorAll('[data-w]')];
+function showWeek() {
+  const d = wDates[mode];
+  $('wDate').value = ymd(d);
+  $('weekLabel').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW[d.getDay()]})`;
+  draw();
+}
+function setMode(m) {
+  mode = m;
+  const wk = m !== 'month';
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
+  $('monthBar').hidden = $('monthBody').hidden = wk;
+  $('weekBar').hidden = $('weekBody').hidden = !wk;
+  $('subText').textContent = wk ? '다음 봉사 날짜가 자동으로 들어가요.' : '달만 고르면 날짜가 규칙대로 채워져요.';
+  $('savedMsg').textContent = '';
+  if (!wk) return draw();
+  if (!wDates[m]) { const t = new Date(); wDates[m] = serviceDay(m, new Date(t.getFullYear(), t.getMonth(), t.getDate()), 1); }
+  const p = week(m);
+  weekInputs.forEach(i => { i.value = p[i.dataset.w]; });
+  showWeek();
+}
+document.querySelectorAll('[data-mode]').forEach(b => { b.onclick = () => setMode(b.dataset.mode); });
+const moveWeek = dir => { wDates[mode] = serviceDay(mode, addDay(wDates[mode], dir), dir); $('savedMsg').textContent = ''; showWeek(); };
+$('nextWeek').onclick = () => moveWeek(1);
+$('prevWeek').onclick = () => moveWeek(-1);
+$('wDate').onchange = () => { const v = $('wDate').value; if (v) wDates[mode] = new Date(v + 'T00:00:00'); showWeek(); };
+const saveWeek = () => { try { localStorage.setItem(WKEY, JSON.stringify(wSaved)); } catch (e) {} };
+weekInputs.forEach(i => i.addEventListener('input', () => {
+  wSaved[mode] = Object.assign({}, wSaved[mode], { [i.dataset.w]: i.value });
+  saveWeek(); draw();
+}));
+$('weekReset').onclick = () => { delete wSaved[mode]; saveWeek(); setMode(mode); };
 // 되돌리기: 확인 창 대신 한 번 더 누르기 (폰 페이지에서는 확인 창이 막혀 있음)
 let resetArmed = false;
 $('resetAll').onclick = () => {
@@ -474,7 +619,8 @@ const inClaude = !!(window.claude && window.claude.use);
 const isPhone = window.matchMedia('(pointer: coarse)').matches;
 let downloads = null, shotBlob = null, shotUrl = '';
 if (inClaude) window.claude.use('downloads').then(d => { downloads = d; }).catch(() => {});
-const fileName = () => `빛과소금-봉사전도-${state.year}-${String(state.month).padStart(2, '0')}.png`;
+const fileName = () => mode === 'month' ? `빛과소금-봉사전도-${state.year}-${String(state.month).padStart(2, '0')}.png`
+  : `빛과소금-${mode === 'kit' ? '자립키트' : '배식'}-${ymd(wDates[mode])}.png`;
 $('save').onclick = () => {
   draw();
   if (!inClaude && !isPhone) {
