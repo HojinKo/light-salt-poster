@@ -436,47 +436,51 @@ function drawPhotos(ctx, X, Y, S) {
 // 왼쪽 절반 = 기존 세로형, 오른쪽 절반 = 사진 블록 + 아래 문구
 function drawMonth(ctx, A, B, E) {
   const M = 400, RX = 1200;
-  // 머리
-  ctx.fillStyle = C.blue; ctx.beginPath(); ctx.ellipse(M, 72, 122, 33, 0, 0, Math.PI * 2); ctx.fill();
-  vText(ctx, MONTHS[state.month - 1], M, 0, { w: 800, s: 29, c: '#fff', sp: 1 }, 196, 72);
+  // 머리 (왼쪽 묶음 전체를 화면 세로 한가운데로)
+  ctx.save(); ctx.translate(0, -5);
+  ctx.fillStyle = C.blue; ctx.beginPath(); ctx.ellipse(M, 88, 102, 27, 0, 0, Math.PI * 2); ctx.fill();
+  vText(ctx, MONTHS[state.month - 1], M, 0, { w: 800, s: 24, c: '#fff', sp: 1 }, 166, 88);
   const num = String(state.month), rest = `월 ${state.title}`;
-  let ts = 74; vSet(ctx, 900, ts, -1.5);
-  while (vInk(ctx, num + rest).w > 640 && ts > 34) vSet(ctx, 900, --ts, -1.5);
+  let ts = 60; vSet(ctx, 900, ts, -1.5);
+  while (vInk(ctx, num + rest).w > 580 && ts > 34) vSet(ctx, 900, --ts, -1.5);
   const k = vInk(ctx, num + rest), tx = M - (k.r - k.l) / 2;
-  ctx.fillStyle = C.monthGreen; ctx.fillText(num, tx, 184);
-  ctx.fillStyle = C.ink; ctx.fillText(rest, tx + ctx.measureText(num).width, 184);
-  ctx.fillStyle = C.line; ctx.fillRect(70, 216, 660, 2.5);
+  ctx.fillStyle = C.monthGreen; ctx.fillText(num, tx, 183);
+  ctx.fillStyle = C.ink; ctx.fillText(rest, tx + ctx.measureText(num).width, 183);
+  ctx.fillStyle = C.line; ctx.fillRect(100, 216, 600, 2.5);
 
   // 봉사 두 칸, 전도 한 칸
   const pill = (y, t, c) => {
-    ctx.fillStyle = c; roundRect(ctx, M - 82, y, 164, 44, 22); ctx.fill();
-    vText(ctx, t, M, 0, { w: 800, s: 27, c: '#fff', sp: 4 }, 140, y + 22);
+    ctx.fillStyle = c; roundRect(ctx, M - 68, y, 136, 38, 19); ctx.fill();
+    vText(ctx, t, M, 0, { w: 800, s: 23, c: '#fff', sp: 4 }, 116, y + 19);
   };
   const sv = [{ ...A, day: DOW[+state.aDow] + '요일' }, { ...B, day: DOW[+state.bDow] + '요일' }].sort((p, q) => (p.dates[0] || 99) - (q.dates[0] || 99));
   const ev = { name: state.eName, dates: E, place: state.ePlace, time: state.eTime, day: '주일' };
   [...sv, ev].forEach(c => { c.time = `${c.day}  ${c.time}`; });
-  const CW = 322, nameSt = vSame(ctx, sv.map(c => c.name), { w: 800, s: 38, c: C.ink }, CW);
-  const timeSt = vSame(ctx, sv.map(c => c.time), { w: 800, s: 33 }, CW);
-  const placeSt = vSame(ctx, sv.map(c => c.place), { w: 600, s: 27, c: C.ink2 }, CW);
+  const CW = 300, nameSt = vSame(ctx, sv.map(c => c.name), { w: 800, s: 34, c: C.ink }, CW);
+  const timeSt = vSame(ctx, sv.map(c => c.time), { w: 800, s: 29 }, CW);
+  const placeSt = vSame(ctx, sv.map(c => c.place), { w: 600, s: 25, c: C.ink2 }, CW);
   const col = (c, x, y, w, color, tc) => {
-    vText(ctx, c.name, x, y + 32, nameSt, w);
-    vNumbers(ctx, c.dates, x, y + 104, 122, w, color, 0.5);
-    vText(ctx, c.time, x, y + 197, { ...timeSt, c: tc }, w);
-    vText(ctx, c.place, x, y + 236, placeSt, w);
+    vText(ctx, c.name, x, y + 29, nameSt, w);
+    vNumbers(ctx, c.dates, x, y + 92, 102, w, color, 0.5);
+    vText(ctx, c.time, x, y + 176, { ...timeSt, c: tc }, w);
+    vText(ctx, c.place, x, y + 217, placeSt, w);
   };
-  pill(244, '봉사', C.green);
-  col(sv[0], M - 172, 304, CW, C.green, C.greenText);
-  col(sv[1], M + 172, 304, CW, C.green, C.greenText);
-  ctx.fillStyle = C.soft; ctx.fillRect(M - 1, 312, 2, 226);
-  pill(572, '전도', C.blue);
-  col(ev, M, 632, 620, C.blue, C.blueText);
+  pill(247, '봉사', C.green);
+  col(sv[0], M - 172, 307, CW, C.green, C.greenText);
+  col(sv[1], M + 172, 307, CW, C.green, C.greenText);
+  ctx.fillStyle = C.soft; ctx.fillRect(M - 1, 312, 2, 214);
+  pill(568, '전도', C.blue);
+  col(ev, M, 628, 600, C.blue, C.blueText);
 
-  // 오른쪽: 사진 + 문구
-  const lines = [{ t: state.sNote.trim(), w: 700, s: 29, c: C.greenText }, { t: state.eNote.trim(), w: 700, s: 29, c: C.blueText },
-    { t: state.foot1.trim(), w: 800, s: 32, c: C.ink }, { t: state.foot2.trim(), w: 700, s: 28, c: C.greenText }].filter(l => l.t);
-  const S = lines.length > 2 ? 720 - lines.length * 34 : 690, blockH = S + (lines.length ? 16 + lines.length * 44 : 0), y0 = (VH - blockH) / 2;
+  ctx.restore();
+
+  // 오른쪽: 사진을 한가운데 두고 위아래로 문구 한 줄씩
+  const top = state.foot1.trim(), lines = [{ t: state.sNote.trim(), c: C.greenText }, { t: state.eNote.trim(), c: C.blueText }, { t: state.foot2.trim(), c: C.greenText }].filter(l => l.t);
+  const topH = top ? 54 : 0, botH = lines.length ? 54 + (lines.length - 1) * 42 : 0;
+  const S = Math.min(650, 770 - topH - botH), y0 = (VH - topH - S - botH) / 2 + topH;
+  if (top) vText(ctx, top, RX, 0, { w: 800, s: 30, c: C.ink }, 700, y0 - 38);
   drawPhotos(ctx, RX - S / 2, y0, S);
-  lines.forEach((l, i) => vText(ctx, l.t, RX, y0 + S + 52 + i * 44, l, 720));
+  lines.forEach((l, i) => vText(ctx, l.t, RX, 0, { w: 700, s: 28, c: l.c }, 700, y0 + S + 38 + i * 42));
 }
 
 // ========== 주간 봉사 포스터 (카톡방용) ==========
