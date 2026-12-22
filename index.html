@@ -60,6 +60,10 @@ button {
 canvas { width: min(540px, 100%); height: auto; border-radius: 6px; box-shadow: 0 4px 24px rgba(0,0,0,.12); display: block; }
 .preview.wide { flex: 0 1 900px; }
 .preview.wide canvas { width: 100%; }
+.photos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
+.photos div { position: relative; aspect-ratio: 1; }
+.photos img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; display: block; cursor: pointer; }
+.photos button { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: rgba(20,20,20,.72); color: #fff; font-size: 13px; line-height: 24px; }
 .cap { font-size: 12px; color: #666; text-align: center; margin-top: 10px; }
 .tabs { display: flex; gap: 4px; background: #efeee8; border-radius: 12px; padding: 4px; margin-bottom: 14px; }
 .tabs button { padding: 11px 4px; font-size: 14.5px; background: transparent; color: #5f5f5f; border-radius: 9px; }
@@ -158,6 +162,17 @@ summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #444; paddi
       <label>봉사 안내 한 줄 (예: * 1월 2일은 쉽니다 — 비우면 안 나옴)</label><input type="text" id="sNote">
       <label>전도 안내 한 줄 (비우면 안 나옴)</label><input type="text" id="eNote">
       <button class="ghost small" id="reauto" style="margin-top:10px;width:100%">날짜를 규칙대로 다시 채우기</button>
+    </fieldset>
+
+    <fieldset>
+      <legend>사진 <span class="tag">10장이 가장 예뻐요 (최대 12장)</span></legend>
+      <div class="btns">
+        <button class="ghost small" id="photoBtn">사진 고르기</button>
+        <button class="ghost small" id="photoClear">모두 빼기</button>
+      </div>
+      <input type="file" id="photoFile" accept="image/*" multiple hidden>
+      <div class="photos" id="photoList"></div>
+      <div class="hint" id="photoHint"></div>
     </fieldset>
 
     <details>
@@ -283,6 +298,7 @@ const OLD = {
 Object.keys(OLD).forEach(k => { if (saved[k] === OLD[k]) saved[k] = DEFAULTS[k]; });
 let state = Object.assign({}, DEFAULTS, saved);
 let logoImg = null;
+let photos = [];
 
 // ---------- 날짜 규칙 ----------
 function nthWeekday(y, m, nth, dow) {
@@ -379,63 +395,88 @@ function vSame(ctx, texts, st, maxW) {
   return Object.assign({}, st, { s: size });
 }
 // 큰 날짜 (여러 개면 사이를 벌림)
-function vNumbers(ctx, list, cx, midY, size, maxW, color) {
+function vNumbers(ctx, list, cx, midY, size, maxW, color, gapRatio = 0.34) {
   const items = list.length ? list.map(String) : ['–'];
   let k, gap, total;
-  const measure = () => { vSet(ctx, 900, size, -3); k = items.map(t => vInk(ctx, t)); gap = size * 0.34; total = k.reduce((a, b) => a + b.w, 0) + gap * (items.length - 1); };
+  const measure = () => { vSet(ctx, 900, size, -3); k = items.map(t => vInk(ctx, t)); gap = size * gapRatio; total = k.reduce((a, b) => a + b.w, 0) + gap * (items.length - 1); };
   measure();
   while (total > maxW && size > 60) { size -= 2; measure(); }
   let x = cx - total / 2;
   ctx.fillStyle = color;
   items.forEach((t, i) => { ctx.fillText(t, x + k[i].l, midY + size * 0.357); x += k[i].w + gap; });
 }
-// 왼쪽 맞춤 한 줄 (글자의 실제 왼쪽 끝을 x에 맞춤)
-function vLeft(ctx, t, x, y, st, color) {
-  vSet(ctx, st.w, st.s, st.sp === undefined ? -0.5 : st.sp);
-  ctx.fillStyle = color || st.c; ctx.fillText(t, x + vInk(ctx, t).l, y);
+// ----- 사진 블록: 네모를 4등분하고, 큰 사진과 작은 사진을 섞어 채움 -----
+const QUADS = { 1: [1], 2: [2], 3: [3], 4: [1, 1, 1, 1], 5: [1, 2, 1, 1], 6: [1, 2, 2, 1], 7: [1, 4, 1, 1], 8: [1, 4, 2, 1], 9: [1, 4, 3, 1], 11: [1, 4, 4, 2], 12: [2, 4, 4, 2] };
+// 10장: 큰 가로 사진 1 + 가로로 긴 사진 1 + 작은 사진 8 (단체 사진 양끝이 덜 잘림)
+const TEN = [[0, 0, 3, 2], [3, 0, 1, 1], [3, 1, 1, 1], [0, 2, 1, 1], [1, 2, 1, 1], [2, 2, 1, 1], [3, 2, 1, 1], [0, 3, 2, 1], [2, 3, 1, 1], [3, 3, 1, 1]];
+function photoTiles(n) {
+  if (n === 10) return TEN;
+  const split = (x, y, u, k) => k === 1 ? [[x, y, 2 * u, 2 * u]] : k === 2 ? [[x, y, u, 2 * u], [x + u, y, u, 2 * u]]
+    : k === 3 ? [[x, y, 2 * u, u], [x, y + u, u, u], [x + u, y + u, u, u]] : [[x, y, u, u], [x + u, y, u, u], [x, y + u, u, u], [x + u, y + u, u, u]];
+  const q = QUADS[n];
+  return q.length === 1 ? split(0, 0, 2, q[0]) : [].concat(...q.map((k, i) => split((i % 2) * 2, i > 1 ? 2 : 0, 1, k)));
 }
-// 왼쪽 = 몇 월 안내인지, 오른쪽 = 한 줄에 일정 하나 (날짜 → 이름 → 시간 → 장소)
-function drawMonth(ctx, A, B, E) {
-  const LX = 285, RULE = 540, NX = 770, TX = 1004, END = VW - 76, TW = END - TX;
-  // ----- 왼쪽 -----
-  const foots = [{ t: state.foot1.trim(), w: 700, s: 28, c: C.ink2 }, { t: state.foot2.trim(), w: 700, s: 28, c: C.greenText }].filter(f => f.t);
-  const leftH = 440 + (foots.length ? 66 + (foots.length - 1) * 46 : 0), y0 = (VH - leftH) / 2;
-  ctx.fillStyle = C.blue; ctx.beginPath(); ctx.ellipse(LX, y0 + 38, 142, 38, 0, 0, Math.PI * 2); ctx.fill();
-  vText(ctx, MONTHS[state.month - 1], LX, 0, { w: 800, s: 34, c: '#fff', sp: 1 }, 226, y0 + 38);
-  const num = String(state.month);
-  let ms = 200; vSet(ctx, 900, ms, -7);
-  while (vInk(ctx, num + '월').w > 380) vSet(ctx, 900, --ms, -7);
-  const k = vInk(ctx, num + '월'), mx = LX - (k.r - k.l) / 2;
-  ctx.fillStyle = C.monthGreen; ctx.fillText(num, mx, y0 + 288);
-  ctx.fillStyle = C.ink; ctx.fillText('월', mx + ctx.measureText(num).width, y0 + 288);
-  vText(ctx, state.title, LX, y0 + 402, { w: 900, s: 66, c: C.ink, sp: -1.5 }, 410);
-  if (foots.length) {
-    ctx.fillStyle = C.line; ctx.fillRect(LX - 190, y0 + 446, 380, 2.5);
-    foots.forEach((f, i) => vText(ctx, f.t, LX, y0 + 502 + i * 46, f, 410));
-  }
-  ctx.fillStyle = C.line; ctx.fillRect(RULE, 90, 2.5, VH - 180);
-
-  // ----- 오른쪽 -----
-  const notes = [{ t: state.sNote.trim(), c: C.greenText }, { t: state.eNote.trim(), c: C.blueText }].filter(n => n.t);
-  const rows = [{ ...A, day: `${DOW[+state.aDow]}요일` }, { ...B, day: `${DOW[+state.bDow]}요일` }]
-    .sort((p, q) => (p.dates[0] || 99) - (q.dates[0] || 99))
-    .map(r => ({ ...r, color: C.green, tc: C.greenText }));
-  rows.push({ name: state.eName, dates: E, place: state.ePlace, time: state.eTime, day: '주일', color: C.blue, tc: C.blueText });
-  const nameSt = vSame(ctx, rows.map(r => r.name), { w: 800, s: 60, c: C.ink, sp: -1 }, TW);
-  const timeSt = vSame(ctx, rows.map(r => r.time), { w: 800, s: 50 }, TW);
-  const placeSt = vSame(ctx, rows.map(r => r.place), { w: 600, s: 36, c: C.ink2 }, TW);
-  const y1 = notes.length ? 44 : 75, rowH = notes.length ? 238 : 250;
-  rows.forEach((r, i) => {
-    const m = y1 + rowH * (i + 0.5);
-    if (i) { ctx.fillStyle = C.soft; ctx.fillRect(RULE + 50, m - rowH / 2 - 1, END - RULE - 50, 2); }
-    vNumbers(ctx, r.dates, NX, m - 37, 136, 344, r.color);
-    ctx.fillStyle = r.color; roundRect(ctx, NX - 68, m + 41, 136, 45, 22.5); ctx.fill();
-    vText(ctx, r.day, NX, 0, { w: 800, s: 27, c: '#fff', sp: 1 }, 116, m + 63.5);
-    vLeft(ctx, r.name, TX, m - 40, nameSt);
-    vLeft(ctx, r.time, TX, m + 29, timeSt, r.tc);
-    vLeft(ctx, r.place, TX, m + 86, placeSt);
+function drawPhotos(ctx, X, Y, S) {
+  const pad = 14, gap = 8, n = photos.length || 10, u = (S - pad * 2 + gap) / 4;
+  ctx.fillStyle = '#fff'; roundRect(ctx, X, Y, S, S, 22); ctx.fill();
+  photoTiles(n).forEach(([tx, ty, tw, th], i) => {
+    const x = X + pad + tx * u, y = Y + pad + ty * u, w = tw * u - gap, h = th * u - gap, p = photos[i];
+    ctx.save(); roundRect(ctx, x, y, w, h, 12); ctx.clip();
+    if (p) {
+      const k = Math.max(w / p.img.width, h / p.img.height), sw = w / k, sh = h / k;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(p.img, (p.img.width - sw) * p.fx, (p.img.height - sh) * p.fy, sw, sh, x, y, w, h);
+    } else {
+      ctx.fillStyle = ['#e4e9c4', '#d3e1f2'][(i + (i > 4)) % 2]; ctx.fillRect(x, y, w, h);
+      vText(ctx, '사진', x + w / 2, 0, { w: 700, s: 26, c: '#8d8d84' }, w, y + h / 2);
+    }
+    ctx.restore();
   });
-  notes.forEach((n, i) => vText(ctx, n.t, (RULE + 50 + END) / 2, (notes.length > 1 ? 796 : 822) + i * 46, { w: 700, s: 34, c: n.c }, END - RULE - 50));
+}
+// 왼쪽 절반 = 기존 세로형, 오른쪽 절반 = 사진 블록 + 아래 문구
+function drawMonth(ctx, A, B, E) {
+  const M = 400, RX = 1200;
+  // 머리
+  ctx.fillStyle = C.blue; ctx.beginPath(); ctx.ellipse(M, 72, 122, 33, 0, 0, Math.PI * 2); ctx.fill();
+  vText(ctx, MONTHS[state.month - 1], M, 0, { w: 800, s: 29, c: '#fff', sp: 1 }, 196, 72);
+  const num = String(state.month), rest = `월 ${state.title}`;
+  let ts = 74; vSet(ctx, 900, ts, -1.5);
+  while (vInk(ctx, num + rest).w > 640 && ts > 34) vSet(ctx, 900, --ts, -1.5);
+  const k = vInk(ctx, num + rest), tx = M - (k.r - k.l) / 2;
+  ctx.fillStyle = C.monthGreen; ctx.fillText(num, tx, 184);
+  ctx.fillStyle = C.ink; ctx.fillText(rest, tx + ctx.measureText(num).width, 184);
+  ctx.fillStyle = C.line; ctx.fillRect(70, 216, 660, 2.5);
+
+  // 봉사 두 칸, 전도 한 칸
+  const pill = (y, t, c) => {
+    ctx.fillStyle = c; roundRect(ctx, M - 82, y, 164, 44, 22); ctx.fill();
+    vText(ctx, t, M, 0, { w: 800, s: 27, c: '#fff', sp: 4 }, 140, y + 22);
+  };
+  const sv = [{ ...A, day: DOW[+state.aDow] + '요일' }, { ...B, day: DOW[+state.bDow] + '요일' }].sort((p, q) => (p.dates[0] || 99) - (q.dates[0] || 99));
+  const ev = { name: state.eName, dates: E, place: state.ePlace, time: state.eTime, day: '주일' };
+  [...sv, ev].forEach(c => { c.time = `${c.day}  ${c.time}`; });
+  const CW = 322, nameSt = vSame(ctx, sv.map(c => c.name), { w: 800, s: 38, c: C.ink }, CW);
+  const timeSt = vSame(ctx, sv.map(c => c.time), { w: 800, s: 33 }, CW);
+  const placeSt = vSame(ctx, sv.map(c => c.place), { w: 600, s: 27, c: C.ink2 }, CW);
+  const col = (c, x, y, w, color, tc) => {
+    vText(ctx, c.name, x, y + 32, nameSt, w);
+    vNumbers(ctx, c.dates, x, y + 104, 122, w, color, 0.5);
+    vText(ctx, c.time, x, y + 197, { ...timeSt, c: tc }, w);
+    vText(ctx, c.place, x, y + 236, placeSt, w);
+  };
+  pill(244, '봉사', C.green);
+  col(sv[0], M - 172, 304, CW, C.green, C.greenText);
+  col(sv[1], M + 172, 304, CW, C.green, C.greenText);
+  ctx.fillStyle = C.soft; ctx.fillRect(M - 1, 312, 2, 226);
+  pill(572, '전도', C.blue);
+  col(ev, M, 632, 620, C.blue, C.blueText);
+
+  // 오른쪽: 사진 + 문구
+  const lines = [{ t: state.sNote.trim(), w: 700, s: 29, c: C.greenText }, { t: state.eNote.trim(), w: 700, s: 29, c: C.blueText },
+    { t: state.foot1.trim(), w: 800, s: 32, c: C.ink }, { t: state.foot2.trim(), w: 700, s: 28, c: C.greenText }].filter(l => l.t);
+  const S = lines.length > 2 ? 720 - lines.length * 34 : 690, blockH = S + (lines.length ? 16 + lines.length * 44 : 0), y0 = (VH - blockH) / 2;
+  drawPhotos(ctx, RX - S / 2, y0, S);
+  lines.forEach((l, i) => vText(ctx, l.t, RX, y0 + S + 52 + i * 44, l, 720));
 }
 
 // ========== 주간 봉사 포스터 (카톡방용) ==========
@@ -526,7 +567,7 @@ function draw() {
   const B = { name: state.bName, place: state.bPlace, time: state.bTime, dates: parseDates(state.bDates, y, m, $('bWarn')) };
   const E = parseDates(state.eDates, y, m, $('eWarn'));
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, VW, VH);
-  drawLogo(ctx, 285, 100, 46);
+  drawLogo(ctx, 100, 72, 36);
   drawMonth(ctx, A, B, E);
 }
 
@@ -602,9 +643,11 @@ const fileName = () => mode === 'month' ? `빛과소금-봉사전도-${state.yea
   : `빛과소금-${mode === 'kit' ? '자립키트' : '배식'}-${ymd(wDates[mode])}.png`;
 $('save').onclick = () => {
   draw();
+  const empty = mode === 'month' && !photos.length ? ' · 사진 칸이 비어 있어요. 위에서 사진을 골라 주세요' : '';
+  $('savedMsg').textContent = empty.slice(3);
   if (!inClaude && !isPhone) {
     plainDownload();
-    $('savedMsg').textContent = `✓ ${fileName()} — '다운로드' 폴더에 저장했어요`;
+    $('savedMsg').textContent = `✓ ${fileName()} — '다운로드' 폴더에 저장했어요${empty}`;
     return;
   }
   $('cv').toBlob(b => {
@@ -649,6 +692,60 @@ function syncLabels() {
 }
 ['aName','bName','eName'].forEach(f => $(f).addEventListener('input', syncLabels));
 syncLabels();
+// ---------- 사진: 이 기기 안에만 저장 (인터넷에 올리지 않음) ----------
+const MAXP = 12;
+const db = fn => new Promise((ok, no) => {
+  const q = indexedDB.open('light-salt-photos', 1);
+  q.onupgradeneeded = () => q.result.createObjectStore('p');
+  q.onerror = () => no(q.error);
+  q.onsuccess = () => { const t = q.result.transaction('p', 'readwrite'), g = fn(t.objectStore('p')); t.oncomplete = () => { q.result.close(); ok(g.result); }; t.onerror = () => no(t.error); };
+});
+const loadPhoto = p => new Promise((ok, no) => { const img = new Image(); img.onload = () => ok({ src: p.src, fx: p.fx, fy: p.fy, img }); img.onerror = no; img.src = p.src; });
+async function keepPhotos() { try { await db(s => s.put(photos.map(({ src, fx, fy }) => ({ src, fx, fy })), 'list')); } catch (e) {} }
+function showPhotos(msg) {
+  const box = $('photoList'); box.textContent = '';
+  photos.forEach((p, i) => {
+    const d = document.createElement('div'), im = document.createElement('img'), x = document.createElement('button');
+    im.src = p.src; im.alt = `사진 ${i + 1}`; im.title = '누르면 맨 앞(큰 칸)으로';
+    im.onclick = () => { photos.unshift(photos.splice(i, 1)[0]); changed(); };
+    x.textContent = '✕'; x.setAttribute('aria-label', `사진 ${i + 1} 빼기`); x.onclick = () => { photos.splice(i, 1); changed(); };
+    d.append(im, x); box.append(d);
+  });
+  $('photoHint').textContent = msg || (photos.length ? '사진을 누르면 맨 앞 큰 칸으로 가고, ✕를 누르면 빠져요. 사진은 이 기기에만 저장돼요.' : '아직 사진이 없어요. 여러 장을 한 번에 고를 수 있고, 사진은 이 기기에만 저장돼요.');
+  draw();
+}
+function changed(msg) { showPhotos(msg); keepPhotos(); }
+// 큰 사진은 줄여서 보관
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const { img } = await loadPhoto({ src: url }), k = Math.min(1, 1000 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return loadPhoto({ src: c.toDataURL('image/jpeg', 0.86), fx: 0.5, fy: 0.42 });
+  } finally { URL.revokeObjectURL(url); }
+}
+$('photoBtn').onclick = () => $('photoFile').click();
+$('photoClear').onclick = () => { photos = []; changed(); };
+$('photoFile').onchange = async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  let bad = 0, over = 0;
+  for (const f of files) {
+    if (photos.length >= MAXP) { over++; continue; }
+    try { photos.push(await shrink(f)); } catch (err) { bad++; }
+  }
+  changed([bad && `${bad}장은 열 수 없는 형식이라 뺐어요.`, over && `최대 ${MAXP}장이라 ${over}장은 넣지 않았어요.`].filter(Boolean).join(' '));
+};
+(async () => {
+  let list; try { list = await db(s => s.get('list')); } catch (e) {}
+  // PC 프로그램에서 처음 열 때만 같은 폴더의 기본 사진을 씀
+  if (!list && location.protocol === 'file:') {
+    await new Promise(ok => { const t = document.createElement('script'); t.src = '기본사진.js'; t.onload = t.onerror = ok; document.head.append(t); });
+    list = window.DEFAULT_PHOTOS;
+  }
+  photos = (await Promise.all((list || []).map(p => loadPhoto(p).catch(() => null)))).filter(Boolean);
+  showPhotos();
+})();
 $('logoBtn').onclick = () => $('logoFile').click();
 $('logoFile').onchange = e => {
   const file = e.target.files[0]; if (!file) return;
