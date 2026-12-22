@@ -246,9 +246,8 @@ const C = {
   bg: '#f4f3ee', ink: '#222222', ink2: '#333333', line: '#4a4a4a', soft: '#d2d1c9',
   green: '#bfca6c', monthGreen: '#7f8a30', greenText: '#86923a', blue: '#8ab2df', blueText: '#5b8dc9'
 };
-// 월간 안내 = 교회 전광판(1600×900). 멀리서 보이도록 주간 포스터보다 색을 진하게
+// 월간 안내 = 교회 전광판(1600×900). 색은 원래 시안(C) 그대로
 const VW = 1600, VH = 900;
-const V = { green: '#9aaa38', greenText: '#6c7820', blue: '#5f97d6', blueText: '#3a70b4', soft: '#c6c5bc' };
 const FONT = "PretendardLocal, Pretendard, 'Malgun Gothic', sans-serif";
 const MONTHS = ['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
 const DOW = ['일','월','화','수','목','금','토'];
@@ -352,91 +351,98 @@ function drawLogo(ctx, cx = 986, cy = 94, r = 38) {
 }
 
 // ========== 월간 안내 (전광판 1600×900) ==========
-// 가운데 맞춤 한 줄. 폭을 넘으면 글자 크기를 줄임
-function vText(ctx, t, cx, y, w, size, color, maxW, sp = -0.8) {
-  spaced(ctx, sp); ctx.font = font(w, size);
-  while (ctx.measureText(t).width > maxW && size > 18) ctx.font = font(w, --size);
-  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.fillText(t, cx, y);
+// 모든 글자는 자간·글자 여백을 뺀 '실제 보이는 모양'의 가운데를 축에 맞춤
+const vFont = (w, s) => `${state.bold ? w : Math.max(400, w - 200)} ${s}px ${FONT}`;
+function vSet(ctx, w, size, sp) { ctx.font = vFont(w, size); spaced(ctx, sp); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; }
+function vInk(ctx, t) { const m = ctx.measureText(t); return { l: m.actualBoundingBoxLeft, r: m.actualBoundingBoxRight, a: m.actualBoundingBoxAscent, d: m.actualBoundingBoxDescent, w: m.actualBoundingBoxLeft + m.actualBoundingBoxRight }; }
+// 가운데 맞춤 한 줄. y = 글자 밑줄. midY를 주면 세로로도 가운데
+function vText(ctx, t, cx, y, st, maxW, midY) {
+  let size = st.s; const sp = st.sp === undefined ? -0.5 : st.sp;
+  vSet(ctx, st.w, size, sp);
+  while (vInk(ctx, t).w > maxW && size > 18) vSet(ctx, st.w, --size, sp);
+  const k = vInk(ctx, t);
+  if (midY !== undefined) y = midY + (k.a - k.d) / 2;
+  ctx.fillStyle = st.c; ctx.fillText(t, cx - (k.r - k.l) / 2, y);
 }
-// 조각마다 색·크기가 다른 한 줄을 가운데 맞춤
-function vLine(ctx, parts, cx, y) {
-  const set = p => { ctx.font = font(p.w, p.s); spaced(ctx, p.sp || -0.8); };
-  let x = cx - parts.reduce((a, p) => { set(p); return a + ctx.measureText(p.t).width + (p.gap || 0); }, 0) / 2;
-  ctx.textAlign = 'left';
-  parts.forEach(p => { set(p); ctx.fillStyle = p.c; ctx.fillText(p.t, x, y); x += ctx.measureText(p.t).width + (p.gap || 0); });
+// 여러 칸의 같은 줄은 가장 긴 글에 맞춰 크기를 똑같이
+function vSame(ctx, texts, st, maxW) {
+  let size = st.s; const sp = st.sp === undefined ? -0.5 : st.sp;
+  const over = () => { vSet(ctx, st.w, size, sp); return texts.some(t => vInk(ctx, t).w > maxW); };
+  while (over() && size > 24) size--;
+  return Object.assign({}, st, { s: size });
 }
-// 큰 날짜. 숫자가 많아 작아져도 세로 가운데는 그대로
-function vNumbers(ctx, list, cx, midY, maxSize, maxW, color) {
-  const items = list.length ? list.map(String) : ['—'];
-  let size = maxSize, ws, gap, total;
-  const measure = () => {
-    ctx.font = font(800, size); spaced(ctx, -5); ws = items.map(t => ctx.measureText(t).width);
-    gap = size * 0.32; total = ws.reduce((a, b) => a + b, 0) + gap * (items.length - 1);
-  };
+// 큰 날짜 (여러 개면 사이를 벌림)
+function vNumbers(ctx, list, cx, midY, size, maxW, color) {
+  const items = list.length ? list.map(String) : ['–'];
+  let k, gap, total;
+  const measure = () => { vSet(ctx, 900, size, -3); k = items.map(t => vInk(ctx, t)); gap = size * 0.42; total = k.reduce((a, b) => a + b.w, 0) + gap * (items.length - 1); };
   measure();
-  while (total > maxW && size > 60) { size -= 4; measure(); }
-  let x = cx - total / 2 + 2.5;
-  ctx.fillStyle = color; ctx.textAlign = 'left';
-  items.forEach((t, i) => { ctx.fillText(t, x, midY + size * 0.36); x += ws[i] + gap; });
+  while (total > maxW && size > 60) { size -= 2; measure(); }
+  let x = cx - total / 2;
+  ctx.fillStyle = color;
+  items.forEach((t, i) => { ctx.fillText(t, x + k[i].l, midY + size * 0.357); x += k[i].w + gap; });
 }
-function vPill(ctx, cx, y, label, color) {
-  const w = 260, h = 70;
-  ctx.fillStyle = color; roundRect(ctx, cx - w / 2, y, w, h, h / 2); ctx.fill();
-  ctx.textBaseline = 'middle'; vText(ctx, label, cx + 3, y + h / 2 + 2, 700, 44, '#fff', w, 6); ctx.textBaseline = 'alphabetic';
+// '격주 주일 / 1차 11:00 2차 13:00' → 시간만 크게, '격주 주일'은 맨 아랫줄로
+function splitTime(t) {
+  const m = t.match(/^(.+?)\s*\/\s*(.+)$/);
+  return m ? [m[1].trim(), m[2].trim()] : ['', t.trim()];
 }
-// 세 칸의 같은 줄은 글자 크기를 똑같이: 가장 긴 글이 들어가는 크기로 맞춤
-function vRow(ctx, cols, key, y, w, size) {
-  spaced(ctx, -0.8);
-  const fits = () => { ctx.font = font(w, size); return cols.every(c => ctx.measureText(c[key]).width <= c.w); };
-  while (!fits() && size > 26) size--;
-  cols.forEach(c => vText(ctx, c[key], c.x, y, w, size, key === 'time' ? c.textColor : key === 'name' ? C.ink : C.ink2, c.w));
+// '주사랑공동체 (예장대신)' → 두 줄, '말씀카드 세트 / 30분 진행' → 두 줄
+function splitPlace(t) {
+  const m = t.match(/^(.+?)\s*\/\s*(.+)$/) || t.match(/^(.+?)\s*(\(.+\))$/);
+  return m ? [m[1].trim(), m[2].trim()] : [t.trim(), ''];
 }
 function drawMonth(ctx, A, B, E) {
-  const M = VW / 2, X0 = 60, X1 = VW - 60;
-  const line = y => { ctx.fillStyle = C.line; ctx.fillRect(X0, y, X1 - X0, 3); };
-  // 머리: 영문 달 + 제목을 한 줄로
-  const parts = [{ t: `${state.month}`, w: 800, c: V.greenText, s: 100, sp: -2 }, { t: `월 ${state.title}`, w: 700, c: C.ink, s: 100, sp: -2 }];
-  const width = () => parts.reduce((a, p) => { ctx.font = font(p.w, p.s); spaced(ctx, p.sp); return a + ctx.measureText(p.t).width; }, 0);
-  while (width() > 960 && parts[0].s > 40) parts.forEach(p => { p.s -= 2; });
-  const rx = 160, gap = 44, tw = width(), left = M - (rx * 2 + gap + tw) / 2;
-  ctx.fillStyle = V.blue; ctx.beginPath(); ctx.ellipse(left + rx, 106, rx, 50, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.textBaseline = 'middle'; vText(ctx, MONTHS[state.month - 1], left + rx, 109, 800, 42, '#fff', rx * 2 - 50, 1); ctx.textBaseline = 'alphabetic';
-  vLine(ctx, parts, left + rx * 2 + gap + tw / 2, 142);
-  line(188);
+  const M = VW / 2, X0 = 80, STEP = 500, TW = 424;
+  const line = y => { ctx.fillStyle = C.line; ctx.fillRect(X0, y, VW - X0 * 2, 2.5); };
+  // 머리: 영문 달 → 제목 (화면 정가운데)
+  ctx.fillStyle = C.blue; ctx.beginPath(); ctx.ellipse(M, 72, 146, 39, 0, 0, Math.PI * 2); ctx.fill();
+  vText(ctx, MONTHS[state.month - 1], M, 0, { w: 800, s: 34, c: '#fff', sp: 1 }, 230, 72);
+  const num = String(state.month), rest = `월 ${state.title}`;
+  let ts = 92; vSet(ctx, 900, ts, -2);
+  while (vInk(ctx, num + rest).w > 1300 && ts > 40) vSet(ctx, 900, --ts, -2);
+  const k = vInk(ctx, num + rest), tx = M - (k.r - k.l) / 2;
+  ctx.fillStyle = C.monthGreen; ctx.fillText(num, tx, 212);
+  ctx.fillStyle = C.ink; ctx.fillText(rest, tx + ctx.measureText(num).width, 212);
+  line(246);
 
-  // 본문: 봉사 두 칸 | 전도 한 칸
-  const foots = [
-    { t: state.foot1.trim(), w: 700, s: 36, c: C.ink, gap: 0 },
-    { t: state.foot2.trim(), w: 700, s: 36, c: V.greenText, gap: 0 }
-  ].filter(f => f.t);
-  const bottom = foots.length ? 786 : 850;
+  // 본문: 똑같은 너비 세 칸, 가운데 칸 = 화면 가운데
+  const foots = [{ t: state.foot1.trim(), w: 700, s: 32, c: C.ink }, { t: state.foot2.trim(), w: 700, s: 32, c: C.greenText }].filter(f => f.t);
+  const bottom = foots.length ? 812 : 866;
   const note = !!(state.sNote.trim() || state.eNote.trim());
-  const blockH = 70 + 34 + 366 + (note ? 52 : 0);
-  const top = 191 + (bottom - 191 - blockH) / 2, body = top + 104;
-  const colW = 396, evW = 520, a = X0 + 222, b = X0 + 666, e = X1 - 296, sMid = (a + b) / 2;
-  vPill(ctx, sMid, top, '봉사', V.green);
-  vPill(ctx, e, top, '전도', V.blue);
-  const cols = [A, B].sort((p, q) => (p.dates[0] || 99) - (q.dates[0] || 99));
-  const three = [
-    { ...cols[0], x: a, w: colW, color: V.green, textColor: V.greenText },
-    { ...cols[1], x: b, w: colW, color: V.green, textColor: V.greenText },
-    { name: state.eName, dates: E, place: state.ePlace, time: state.eTime, x: e, w: evW, color: V.blue, textColor: V.blueText }
+  const sv = [A, B].sort((p, q) => (p.dates[0] || 99) - (q.dates[0] || 99));
+  const cols = [
+    { ...sv[0], label: '봉사', color: C.green, tc: C.greenText },
+    { ...sv[1], label: '봉사', color: C.green, tc: C.greenText },
+    { name: state.eName, dates: E, place: state.ePlace, time: state.eTime, label: '전도', color: C.blue, tc: C.blueText }
   ];
-  vRow(ctx, three, 'name', body + 38, 700, 45);
-  three.forEach(c => vNumbers(ctx, c.dates, c.x, body + 156, 196, c.w, c.color));
-  vRow(ctx, three, 'place', body + 296, 600, 38);
-  vRow(ctx, three, 'time', body + 356, 700, 42);
-  ctx.fillStyle = V.soft;
-  ctx.fillRect(sMid - 1, body + 4, 2, 356);
-  ctx.fillRect(X0 + 888, top, 2, 70 + 34 + 360);
-  if (state.sNote.trim()) vText(ctx, state.sNote, sMid, body + 414, 700, 34, C.ink, 840);
-  if (state.eNote.trim()) vText(ctx, state.eNote, e, body + 414, 700, 34, C.ink, evW);
+  cols.forEach((c, i) => { c.x = M + (i - 1) * STEP; [c.day, c.clock] = splitTime(c.time); [c.p1, c.p2] = splitPlace(c.place); c.sub = [c.day, c.p2].filter(Boolean).join('  /  '); });
+  const nameSt = vSame(ctx, cols.map(c => c.name), { w: 800, s: 44, c: C.ink }, TW);
+  const placeSt = vSame(ctx, cols.map(c => c.p1), { w: 700, s: 36, c: C.ink2 }, TW);
+  const clockSt = vSame(ctx, cols.map(c => c.clock), { w: 800, s: 45 }, TW);
+  const last = cols.some(c => c.sub) ? 460 : 416;  // 본문 마지막 글줄
+  const H0 = last + (note ? 42 : 0), top = 248.5 + (bottom - 248.5 - H0) / 2;
+  cols.forEach(c => {
+    ctx.fillStyle = c.color; roundRect(ctx, c.x - 105, top, 210, 58, 29); ctx.fill();
+    vText(ctx, c.label, c.x, 0, { w: 800, s: 34, c: '#fff', sp: 5 }, 180, top + 29);
+    vText(ctx, c.name, c.x, top + 126, nameSt, TW);
+    vNumbers(ctx, c.dates, c.x, top + 222, 160, TW + 10, c.color);
+    vText(ctx, c.clock, c.x, top + 354, { ...clockSt, c: c.tc }, TW);
+    vText(ctx, c.p1, c.x, top + 412, placeSt, TW);
+    if (c.sub) vText(ctx, c.sub, c.x, top + 458, { w: 600, s: 30, c: C.ink2 }, TW);
+  });
+  ctx.fillStyle = C.soft;
+  [-0.5, 0.5].forEach(n => ctx.fillRect(M + n * STEP - 1, top, 2, last));
+  if (state.sNote.trim()) vText(ctx, state.sNote.trim(), M - STEP / 2, top + H0, { w: 700, s: 30, c: C.greenText }, 900);
+  if (state.eNote.trim()) vText(ctx, state.eNote.trim(), M + STEP, top + H0, { w: 700, s: 30, c: C.blueText }, TW + 10);
 
-  // 아래 정보 한 줄 (둘 다 비면 줄도 없음)
+  // 아래 한 줄: 화면 가운데
   if (!foots.length) return;
   line(bottom);
-  if (foots.length > 1) foots[0].gap = 56;
-  vLine(ctx, foots, M, 850);
+  const gap = 48; let total = gap * (foots.length - 1);
+  foots.forEach(f => { vSet(ctx, f.w, f.s, -0.5); f.k = vInk(ctx, f.t); total += f.k.w; });
+  let x = M - total / 2;
+  foots.forEach(f => { vSet(ctx, f.w, f.s, -0.5); ctx.fillStyle = f.c; ctx.fillText(f.t, x + f.k.l, 868); x += f.k.w + gap; });
 }
 
 // ========== 주간 봉사 포스터 (카톡방용) ==========
@@ -527,7 +533,7 @@ function draw() {
   const B = { name: state.bName, place: state.bPlace, time: state.bTime, dates: parseDates(state.bDates, y, m, $('bWarn')) };
   const E = parseDates(state.eDates, y, m, $('eWarn'));
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, VW, VH);
-  drawLogo(ctx, VW - 124, 106, 46);
+  drawLogo(ctx, VW - 126, 122, 46);
   drawMonth(ctx, A, B, E);
 }
 
