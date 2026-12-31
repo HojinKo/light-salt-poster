@@ -454,7 +454,7 @@ function drawMonth(ctx, A, B, E) {
   let ts = 60; vSet(ctx, 900, ts, -1.5);
   while (vInk(ctx, num + rest).w > 580 && ts > 34) vSet(ctx, 900, --ts, -1.5);
   const k = vInk(ctx, num + rest), tx = M - (k.r - k.l) / 2;
-  ctx.fillStyle = C.monthGreen; ctx.fillText(num, tx, 183);
+  ctx.fillStyle = C.ink; ctx.fillText(num, tx, 183);
   ctx.fillStyle = C.ink; ctx.fillText(rest, tx + ctx.measureText(num).width, 183);
   ctx.fillStyle = C.line; ctx.fillRect(100, 216, 600, 2.5);
 
