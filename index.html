@@ -394,16 +394,26 @@ function vSame(ctx, texts, st, maxW) {
   while (over() && size > 24) size--;
   return Object.assign({}, st, { s: size });
 }
-// 큰 날짜 (여러 개면 사이를 벌림)
+// 큰 날짜 (여러 개면 사이를 벌림). 숫자마다 옆에 작은 '일'을 붙여 날짜인 것을 알림
 function vNumbers(ctx, list, cx, midY, size, maxW, color, gapRatio = 0.34) {
-  const items = list.length ? list.map(String) : ['–'];
-  let k, gap, total;
-  const measure = () => { vSet(ctx, 900, size, -3); k = items.map(t => vInk(ctx, t)); gap = size * gapRatio; total = k.reduce((a, b) => a + b.w, 0) + gap * (items.length - 1); };
+  const items = list.length ? list.map(String) : ['–'], unit = list.length ? '일' : '';
+  let k, u, us, ug, gap, total;
+  const measure = () => {
+    us = Math.round(size * 0.5); ug = size * 0.07; gap = size * gapRatio;
+    vSet(ctx, 800, us, 0); u = vInk(ctx, unit);
+    vSet(ctx, 900, size, -3); k = items.map(t => vInk(ctx, t));
+    total = k.reduce((a, b) => a + b.w + (unit ? ug + u.w : 0), 0) + gap * (items.length - 1);
+  };
   measure();
   while (total > maxW && size > 60) { size -= 2; measure(); }
   let x = cx - total / 2;
+  const y = midY + size * 0.357;
   ctx.fillStyle = color;
-  items.forEach((t, i) => { ctx.fillText(t, x + k[i].l, midY + size * 0.357); x += k[i].w + gap; });
+  items.forEach((t, i) => {
+    vSet(ctx, 900, size, -3); ctx.fillText(t, x + k[i].l, y); x += k[i].w;
+    if (unit) { vSet(ctx, 800, us, 0); ctx.fillText(unit, x + ug + u.l, y - u.d); x += ug + u.w; }
+    x += gap;
+  });
 }
 // ----- 사진 블록: 네모를 4등분하고, 큰 사진과 작은 사진을 섞어 채움 -----
 const QUADS = { 1: [1], 2: [2], 3: [3], 4: [1, 1, 1, 1], 5: [1, 2, 1, 1], 6: [1, 2, 2, 1], 7: [1, 4, 1, 1], 8: [1, 4, 2, 1], 9: [1, 4, 3, 1], 11: [1, 4, 4, 2], 12: [2, 4, 4, 2] };
