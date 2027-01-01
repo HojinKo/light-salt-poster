@@ -89,6 +89,14 @@ summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #444; paddi
 .overlay[hidden] { display: none; }
 .overlay img { max-width: 100%; max-height: 72vh; border-radius: 6px; -webkit-touch-callout: default; user-select: auto; }
 .overlay p { color: #fff; font-size: 15px; margin: 0; text-align: center; line-height: 1.5; }
+.overlay .fitbox { background: #fff; border-radius: 14px; padding: 16px; width: min(440px, 100%); max-height: 100%; overflow: auto; }
+.fitbox h2 { font-size: 16px; margin: 0 0 2px; }
+.fitbox .pic { display: block; margin: 10px auto 0; max-width: 100%; border-radius: 8px; touch-action: none; cursor: crosshair; }
+.fitrow { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.fitrow canvas { flex: none; border-radius: 8px; }
+.fitrow label { flex: 1; margin: 0; }
+.fitrow input { width: 100%; margin: 8px 0 0; }
+.fitbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
 .overlay .btns { width: min(420px, 100%); }
 @media (max-width: 900px) {
   .wrap { flex-direction: column; align-items: stretch; gap: 0; padding: 12px; max-width: 584px; margin: 0 auto; }
@@ -262,6 +270,18 @@ summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #444; paddi
   </div>
 </div>
 
+<div class="overlay" id="fit" role="dialog" aria-label="사진 맞추기" hidden>
+  <div class="fitbox">
+    <h2>가운데로 올 곳을 누르세요</h2>
+    <div class="hint">밝은 네모가 포스터에 나오는 부분이에요. 네모를 끌어서 옮겨도 돼요.</div>
+    <canvas class="pic" id="fitPic"></canvas>
+    <div class="fitrow"><canvas id="fitOut" aria-label="포스터에 나올 모습"></canvas><label>확대<input type="range" id="fitZoom" min="1" max="3" step="0.05"></label></div>
+    <div class="fitbtns">
+      <button class="ghost" id="fitFront">큰 사진 칸으로</button><button class="ghost" id="fitReset">처음 위치로</button>
+      <button class="ghost" id="fitCancel">취소</button><button class="primary" id="fitDone">완료</button>
+    </div>
+  </div>
+</div>
 <div class="overlay" id="shot" hidden>
   <img id="shotImg" alt="저장할 안내 이미지" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
   <p id="shotMsg">이미지를 <b>길게 눌러</b> '사진에 저장'(또는 '이미지 저장')을 고르세요.</p>
@@ -448,13 +468,26 @@ function photoTiles(n) {
   return q.length === 1 ? split(0, 0, 2, q[0]) : [].concat(...q.map((k, i) => split((i % 2) * 2, i > 1 ? 2 : 0, 1, k)));
 }
 // 사진 한 칸 (사진이 없으면 자리 표시)
+// 사진에서 칸에 나올 부분. cx·cy = 가운데로 올 곳(0~1), z = 확대. 맞춘 적 없으면 예전처럼 fx·fy
+// t = 눌러서 맞춘 사진: 칸 모양이 바뀌어도 그곳이 가운데에 오도록 확대를 그때그때 계산 (m = 직접 정한 최소 확대)
+function zoomOf(p, w, h) {
+  if (!p.t) return p.z || 1;
+  const W = p.img.width, H = p.img.height, k = Math.max(w / W, h / H), half = v => Math.max(0.001, Math.min(v, 1 - v)) * 2;
+  return Math.min(3, Math.max(p.m || 1, w / k / W / half(p.cx), h / k / H / half(p.cy)));
+}
+function cropOf(p, w, h) {
+  const W = p.img.width, H = p.img.height, k = Math.max(w / W, h / H) * zoomOf(p, w, h), sw = w / k, sh = h / k;
+  const at = (c, f, full, part) => c == null ? (full - part) * f : Math.min(full - part, Math.max(0, c * full - part / 2));
+  return [at(p.cx, p.fx, W, sw), at(p.cy, p.fy, H, sh), sw, sh];
+}
+let tileBox = []; // 포스터에서 사진을 눌렀을 때 어느 사진인지 찾는 용도
 function drawTile(ctx, i, x, y, w, h) {
   const p = photos[i];
+  tileBox[i] = [x, y, w, h];
   ctx.save(); roundRect(ctx, x, y, w, h, 12); ctx.clip();
   if (p) {
-    const k = Math.max(w / p.img.width, h / p.img.height), sw = w / k, sh = h / k;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(p.img, (p.img.width - sw) * p.fx, (p.img.height - sh) * p.fy, sw, sh, x, y, w, h);
+    ctx.drawImage(p.img, ...cropOf(p, w, h), x, y, w, h);
   } else {
     ctx.fillStyle = ['#e4e9c4', '#d3e1f2'][(i + (i > 4)) % 2]; ctx.fillRect(x, y, w, h);
     vText(ctx, '사진', x + w / 2, 0, { w: 700, s: 26, c: '#8d8d84' }, w, y + h / 2);
@@ -656,7 +689,7 @@ timeRows.forEach(r => {
 });
 const leaveTimes = () => { const a = document.activeElement; if (a && a.type === 'time') a.blur(); };
 function draw() {
-  showTimes();
+  showTimes(); tileBox = [];
   if (mode !== 'month') return drawWeek();
   readForm();
   const ctx = sizeCanvas(VW, VH);
@@ -801,21 +834,21 @@ const db = fn => new Promise((ok, no) => {
   q.onerror = () => no(q.error);
   q.onsuccess = () => { const t = q.result.transaction('p', 'readwrite'), g = fn(t.objectStore('p')); t.oncomplete = () => { q.result.close(); ok(g.result); }; t.onerror = () => no(t.error); };
 });
-const loadPhoto = p => new Promise((ok, no) => { const img = new Image(); img.onload = () => ok({ src: p.src, fx: p.fx, fy: p.fy, img }); img.onerror = no; img.src = p.src; });
-async function keepPhotos() { try { await db(s => s.put(photos.map(({ src, fx, fy }) => ({ src, fx, fy })), 'list')); } catch (e) {} }
+const loadPhoto = p => new Promise((ok, no) => { const img = new Image(); img.onload = () => ok({ ...p, img }); img.onerror = no; img.src = p.src; });
+async function keepPhotos() { try { await db(s => s.put(photos.map(({ img, ...p }) => p), 'list')); } catch (e) {} }
 function showPhotos(msg) {
   const box = $('photoList'); box.textContent = '';
   photos.forEach((p, i) => {
     const d = document.createElement('div'), im = document.createElement('img'), x = document.createElement('button');
-    im.src = p.src; im.alt = `사진 ${i + 1}`; im.title = '누르면 맨 앞(큰 칸)으로';
-    im.onclick = () => { photos.unshift(photos.splice(i, 1)[0]); changed(); };
+    im.src = p.src; im.alt = `사진 ${i + 1}`; im.title = '누르면 위치·크기 맞추기';
+    im.onclick = () => openFit(i);
     x.textContent = '✕'; x.setAttribute('aria-label', `사진 ${i + 1} 빼기`); x.onclick = () => { photos.splice(i, 1); changed(); };
     if (qrOn() && i >= QR_PHOTOS) d.className = 'out';
     d.append(im, x); box.append(d);
   });
   $('qrRow').hidden = !QR.length;
   $('photoTag').textContent = qrOn() ? '앞에서부터 ' + QR_PHOTOS + '장 · 정사각형 사진이 좋아요' : '10장이 가장 예뻐요 (최대 12장)';
-  $('photoHint').textContent = msg || (photos.length ? '사진을 누르면 맨 앞 큰 칸으로 가고, ✕를 누르면 빠져요. 사진은 이 기기에만 저장돼요.' : '아직 사진이 없어요. 여러 장을 한 번에 고를 수 있고, 사진은 이 기기에만 저장돼요.');
+  $('photoHint').textContent = msg || (photos.length ? '포스터나 목록의 사진을 누르면 가운데로 올 곳을 맞출 수 있어요. ✕를 누르면 빠져요. 사진은 이 기기에만 저장돼요.' : '아직 사진이 없어요. 여러 장을 한 번에 고를 수 있고, 사진은 이 기기에만 저장돼요.');
   draw();
 }
 function changed(msg) { showPhotos(msg); keepPhotos(); }
@@ -829,6 +862,63 @@ async function shrink(file) {
     return loadPhoto({ src: c.toDataURL('image/jpeg', 0.86), fx: 0.5, fy: 0.42 });
   } finally { URL.revokeObjectURL(url); }
 }
+// ---------- 사진 맞추기: 누른 곳을 가운데로 (모자라면 그만큼만 자동 확대) ----------
+let fit = null;
+const poster = document.querySelector('.preview canvas');
+function openFit(i) {
+  const p = photos[i], [, , w, h] = tileBox[i] || [0, 0, 1, 1];
+  fit = { i, p, w, h, at: Date.now(), old: { cx: p.cx, cy: p.cy, z: p.z, m: p.m, t: p.t } };
+  $('fitFront').disabled = i === 0;
+  $('fit').hidden = false; document.querySelector('.fitbox').scrollTop = 0; document.body.style.overflow = 'hidden';
+  const W = p.img.width, H = p.img.height, k = Math.min(Math.min(408, innerWidth - 64) / W, Math.max(160, innerHeight - 330) / H), c = $('fitPic'), d = Math.min(2, devicePixelRatio || 1);
+  c.style.width = Math.round(W * k) + 'px'; c.width = Math.round(W * k * d); c.height = Math.round(H * k * d);
+  const o = $('fitOut'), s = 84 / Math.max(w, h);
+  o.style.width = w * s + 'px'; o.style.height = h * s + 'px'; o.width = w * s * 2; o.height = h * s * 2;
+  drawFit();
+}
+function drawFit() {
+  const { p, w, h } = fit, c = $('fitPic'), x = c.getContext('2d'), k = c.width / p.img.width, [sx, sy, sw, sh] = cropOf(p, w, h);
+  x.drawImage(p.img, 0, 0, c.width, c.height);
+  x.fillStyle = 'rgba(0,0,0,.55)'; x.beginPath(); x.rect(0, 0, c.width, c.height); x.rect(sx * k, sy * k, sw * k, sh * k); x.fill('evenodd');
+  x.lineWidth = c.width / 130; x.strokeStyle = '#fff'; x.strokeRect(sx * k + x.lineWidth / 2, sy * k + x.lineWidth / 2, sw * k - x.lineWidth, sh * k - x.lineWidth);
+  const mx = (sx + sw / 2) * k, my = (sy + sh / 2) * k, a = c.width / 28;
+  x.beginPath(); x.moveTo(mx - a, my); x.lineTo(mx + a, my); x.moveTo(mx, my - a); x.lineTo(mx, my + a); x.stroke();
+  const o = $('fitOut'), g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(p.img, sx, sy, sw, sh, 0, 0, o.width, o.height);
+  $('fitZoom').value = zoomOf(p, w, h);
+}
+const center = () => { const { p, w, h } = fit, [x, y, sw, sh] = cropOf(p, w, h); return [(x + sw / 2) / p.img.width, (y + sh / 2) / p.img.height]; };
+function fitTo(px, py) { Object.assign(fit.p, { cx: px, cy: py, t: 1 }); drawFit(); }
+{
+  const c = $('fitPic'), at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+  let from = null;
+  c.addEventListener('pointerdown', e => { if (!e.isPrimary || Date.now() - fit.at < 400) return; c.setPointerCapture(e.pointerId); from = { x: e.clientX, y: e.clientY, a: at(e), c: center(), moved: false }; });
+  c.addEventListener('pointermove', e => {
+    if (!from || !e.isPrimary) return;
+    if (!from.moved && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 8) return;
+    if (!from.moved) { // 끌기 시작: 지금 확대를 그대로 쓰되, 네모가 사진 전체면 움직일 수 있게 살짝 확대
+      const { p, w, h } = fit, [, , sw, sh] = cropOf(p, w, h), z = zoomOf(p, w, h);
+      p.z = sw > p.img.width - 1 && sh > p.img.height - 1 ? 1.3 : z; p.t = 0; from.moved = true;
+    }
+    const a = at(e); fit.p.cx = from.c[0] + a[0] - from.a[0]; fit.p.cy = from.c[1] + a[1] - from.a[1];
+    [fit.p.cx, fit.p.cy] = center(); drawFit();
+  });
+  c.addEventListener('pointerup', e => { if (from && !from.moved) fitTo(...at(e)); from = null; });
+  c.addEventListener('pointercancel', () => { from = null; });
+}
+$('fitZoom').addEventListener('input', () => { const [x, y] = center(), p = fit.p; if (p.cx == null) { p.cx = x; p.cy = y; } p.z = p.m = +$('fitZoom').value; p.t = 0; drawFit(); });
+function closeFit() { $('fit').hidden = true; document.body.style.overflow = ''; fit = null; changed(); }
+$('fitDone').onclick = closeFit;
+$('fitCancel').onclick = () => { Object.assign(fit.p, fit.old); closeFit(); };
+$('fitReset').onclick = () => { Object.assign(fit.p, { cx: undefined, cy: undefined, z: undefined, m: undefined, t: undefined }); drawFit(); };
+$('fitFront').onclick = () => { photos.unshift(photos.splice(fit.i, 1)[0]); closeFit(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && fit) $('fitCancel').click(); });
+const tileAt = e => {
+  if (mode !== 'month') return -1;
+  const r = poster.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * VW, y = (e.clientY - r.top) / r.height * VH;
+  return tileBox.findIndex((t, i) => t && photos[i] && x >= t[0] && x <= t[0] + t[2] && y >= t[1] && y <= t[1] + t[3]);
+};
+poster.addEventListener('click', e => { const i = tileAt(e); if (i >= 0) openFit(i); });
+poster.addEventListener('mousemove', e => { poster.style.cursor = tileAt(e) >= 0 ? 'pointer' : ''; });
 $('photoBtn').onclick = () => $('photoFile').click();
 $('photoClear').onclick = () => { photos = []; changed(); };
 $('photoFile').onchange = async e => {
