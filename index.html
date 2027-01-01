@@ -50,6 +50,14 @@ input:focus, select:focus { outline: 2px solid #8ab2df; border-color: transparen
 .times > span { flex: none; font-size: 13px; color: #737373; }
 .times > input[type=time] { flex: 1; min-width: 0; margin: 0; }
 @media (max-width: 380px) { .times { gap: 5px; } .times > input[type=time] { padding-left: 6px; padding-right: 4px; } .times > input::-webkit-calendar-picker-indicator { margin: 0; width: 14px; } }
+.line { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.line > span { flex: none; font-size: 13px; color: #737373; }
+.line > input { flex: 1; min-width: 0; }
+label[for$=Name] { margin-top: 20px; }
+input[type=text].name { font-weight: 700; }
+.ver { font-size: 11px; font-weight: 500; color: #8a8a8a; margin-left: 6px; white-space: nowrap; }
+.fresh { display: block; width: 100%; margin: 0 0 12px; background: #bfca6c; color: #222; }
+.fresh[hidden] { display: none; }
 .hint { font-size: 12px; color: #737373; margin-top: 4px; line-height: 1.5; }
 .warn { font-size: 12px; color: #c0504d; margin-top: 4px; }
 .btns { display: flex; gap: 8px; margin-top: 8px; }
@@ -68,6 +76,7 @@ canvas { width: min(540px, 100%); height: auto; border-radius: 6px; box-shadow: 
 .photos div { position: relative; aspect-ratio: 1; }
 .photos .out { opacity: .35; }
 .photos img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; display: block; cursor: pointer; }
+.photos span { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 0; border-radius: 0 0 8px 8px; background: rgba(20,20,20,.62); color: #fff; font-size: 11px; line-height: 1.2; text-align: center; pointer-events: none; }
 .photos button { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: rgba(20,20,20,.72); color: #fff; font-size: 13px; line-height: 24px; }
 .cap { font-size: 12px; color: #666; text-align: center; margin-top: 10px; }
 .tabs { display: flex; gap: 4px; background: #efeee8; border-radius: 12px; padding: 4px; margin-bottom: 14px; }
@@ -115,7 +124,8 @@ summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #444; paddi
 <div class="wrap">
   <div class="panel">
    <div class="head">
-    <h1>빛과 소금 안내 만들기</h1>
+    <button class="fresh" id="freshBtn" hidden>새 버전이 나왔어요 — 눌러서 바꾸기</button>
+    <h1>빛과 소금 안내 만들기<span class="ver" id="ver"></span></h1>
     <p class="sub"><span id="subText">달만 고르면 날짜가 규칙대로 채워져요.</span> 확인하고 맨 아래 <b>이미지 저장</b>을 누르면 끝.</p>
 
     <button class="install" id="installBtn" hidden>폰에 앱으로 설치하기</button>
@@ -138,17 +148,17 @@ summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #444; paddi
    </div>
    <div class="body" id="weekBody" hidden>
     <fieldset>
-      <legend>날짜와 시간 <span class="tag">바뀐 것만 고치세요</span></legend>
-      <input type="date" id="wDate" aria-label="봉사 날짜" style="margin-top:8px">
+      <legend>이름·날짜·시간 <span class="tag">바뀐 것만 고치세요</span></legend>
+      <label>봉사 이름 (포스터 제목)</label><input type="text" class="name" data-w="title" aria-label="봉사 이름">
+      <label>봉사 날짜</label><input type="date" id="wDate" aria-label="봉사 날짜">
       <div class="hint">정해진 주(자립키트 첫째, 배식 넷째 토요일)의 다음 날짜가 자동으로 들어가요.</div>
       <label>봉사 시간</label><div class="times" data-src="[data-w=time]"><span>시작</span><input type="time" aria-label="시작"><span>끝</span><input type="time" aria-label="끝"></div>
       <div class="warn"></div>
       <label>함께 출발 시간</label><div class="times" data-src="[data-w=go]"><input type="time" aria-label="출발"></div>
-      <div class="hint">시간은 이 포스터에만 적용되고, 다음에도 그대로 이어져요.</div>
+      <div class="hint">이름과 시간은 이 포스터에만 적용되고, 다음에도 그대로 이어져요.</div>
     </fieldset>
     <details>
-      <summary>글자 고치기 (제목·장소·준비물)</summary>
-      <label>제목</label><input type="text" data-w="title">
+      <summary>글자 고치기 (장소·준비물)</summary>
       <label>제목 아래 한 줄</label><input type="text" data-w="intro">
       <div class="row">
         <div><label>봉사 시간 (글자로)</label><input type="text" data-w="time"></div>
@@ -169,20 +179,26 @@ summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #444; paddi
    </div>
    <div class="body" id="monthBody">
     <fieldset>
-      <legend>날짜와 시간 <span class="tag">바뀐 것만 고치세요</span></legend>
-      <label><i class="dot" style="background:#bfca6c"></i><span id="aLbl">봉사 ①</span></label><input type="text" id="aDates">
+      <legend>이름·날짜·시간 <span class="tag">바뀐 것만 고치세요</span></legend>
+      <label for="aName"><i class="dot" style="background:#bfca6c"></i>봉사 ① 이름</label><input type="text" class="name" id="aName">
+      <div class="warn" id="aNameWarn"></div>
+      <div class="line"><span>날짜</span><input type="text" id="aDates" aria-label="봉사 ① 날짜"></div>
       <div class="warn" id="aWarn"></div>
       <div class="times" data-src="#aTime"><span>시작</span><input type="time" aria-label="시작"><span>끝</span><input type="time" aria-label="끝"></div>
       <div class="warn"></div>
-      <label><i class="dot" style="background:#bfca6c"></i><span id="bLbl">봉사 ②</span></label><input type="text" id="bDates">
+      <label for="bName"><i class="dot" style="background:#bfca6c"></i>봉사 ② 이름</label><input type="text" class="name" id="bName">
+      <div class="warn" id="bNameWarn"></div>
+      <div class="line"><span>날짜</span><input type="text" id="bDates" aria-label="봉사 ② 날짜"></div>
       <div class="warn" id="bWarn"></div>
       <div class="times" data-src="#bTime"><span>시작</span><input type="time" aria-label="시작"><span>끝</span><input type="time" aria-label="끝"></div>
       <div class="warn"></div>
-      <label><i class="dot" style="background:#8ab2df"></i><span id="eLbl">전도</span></label><input type="text" id="eDates">
+      <label for="eName"><i class="dot" style="background:#8ab2df"></i>전도 이름</label><input type="text" class="name" id="eName">
+      <div class="warn" id="eNameWarn"></div>
+      <div class="line"><span>날짜</span><input type="text" id="eDates" aria-label="전도 날짜"></div>
       <div class="warn" id="eWarn"></div>
       <div class="times" data-src="#eTime"><span>1차</span><input type="time" aria-label="1차"><span>2차</span><input type="time" aria-label="2차"></div>
       <div class="warn"></div>
-      <div class="hint">시간은 바꾸면 다음 달에도 그대로 이어져요.</div>
+      <div class="hint">이름과 시간은 바꾸면 다음 달에도 그대로 이어져요.</div>
       <label>봉사 안내 한 줄 (예: * 1월 2일은 쉽니다 — 비우면 안 나옴)</label><input type="text" id="sNote">
       <label>전도 안내 한 줄 (비우면 안 나옴)</label><input type="text" id="eNote">
       <button class="ghost small" id="reauto" style="margin-top:10px;width:100%">날짜를 규칙대로 다시 채우기</button>
@@ -201,7 +217,7 @@ summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #444; paddi
     </fieldset>
 
     <details>
-      <summary>고정 내용 고치기 (이름·장소·규칙·로고)</summary>
+      <summary>고정 내용 고치기 (장소·규칙·로고)</summary>
 
       <fieldset>
         <legend>제목</legend>
@@ -210,8 +226,7 @@ summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #444; paddi
       </fieldset>
 
       <fieldset>
-        <legend><i class="dot" style="background:#bfca6c"></i>봉사 ①</legend>
-        <label>이름</label><input type="text" id="aName">
+        <legend><i class="dot" style="background:#bfca6c"></i><span id="aLbl">봉사 ①</span></legend>
         <div class="row">
           <div><label>몇째 주</label><select id="aNth"></select></div>
           <div><label>요일</label><select id="aDow"></select></div>
@@ -221,8 +236,7 @@ summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #444; paddi
       </fieldset>
 
       <fieldset>
-        <legend><i class="dot" style="background:#bfca6c"></i>봉사 ②</legend>
-        <label>이름</label><input type="text" id="bName">
+        <legend><i class="dot" style="background:#bfca6c"></i><span id="bLbl">봉사 ②</span></legend>
         <div class="row">
           <div><label>몇째 주</label><select id="bNth"></select></div>
           <div><label>요일</label><select id="bDow"></select></div>
@@ -232,11 +246,10 @@ summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #444; paddi
       </fieldset>
 
       <fieldset>
-        <legend><i class="dot" style="background:#8ab2df"></i>전도 (격주 주일)</legend>
+        <legend><i class="dot" style="background:#8ab2df"></i><span id="eLbl">전도</span> (격주 주일)</legend>
         <label>기준 전도일 — 실제로 전도한 주일 하루</label>
         <input type="date" id="eAnchor">
         <div class="hint">이 날부터 2주 간격으로 그 달 주일을 찾아 줍니다.</div>
-        <label>이름</label><input type="text" id="eName">
         <label>설명 (맨 아랫줄)</label><input type="text" id="ePlace">
         <label>시간 (글자로)</label><input type="text" id="eTime">
       </fieldset>
@@ -308,6 +321,7 @@ const KEY = 'light-salt-serve-evangel-v10';
 
 const now = new Date();
 const nextM = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+const VER = 13; // 올릴 때마다 sw.js 의 숫자와 같이 올림
 const DEFAULTS = {
   year: nextM.getFullYear(), month: nextM.getMonth() + 1, title: '빛과 소금 안내',
   aName: '미혼모 자립키트 봉사', aNth: '1', aDow: '6', aPlace: '주사랑공동체', aTime: '10:00 ~ 12:00',
@@ -332,8 +346,9 @@ const OLD = {
   bPlace: '옹달샘 드롭인센터 (예장고신)', bTime: '토요일 11:00 ~ 12:30', eName: '신림역 일대 노방전도',
   ePlace: '자필편지와 말씀카드 세트  /  30분 진행', eTime: '격주 주일  /  1차 11:00   2차 13:00'
 };
-Object.keys(OLD).forEach(k => { if (saved[k] === OLD[k]) saved[k] = DEFAULTS[k]; });
-let state = Object.assign({}, DEFAULTS, saved);
+if (!saved.moved) Object.keys(OLD).forEach(k => { if (saved[k] === OLD[k]) saved[k] = DEFAULTS[k]; });
+['aName', 'bName', 'eName'].forEach(k => { if (k in saved && !String(saved[k]).trim()) delete saved[k]; });
+let state = Object.assign({}, DEFAULTS, saved, { moved: 1 });
 let logoImg = null;
 let photos = [];
 // 신청 설문지 QR (한 줄 = 가로 한 줄, 1 = 검은 칸). 주소가 바뀌면 이 두 줄만 바꿈
@@ -423,7 +438,7 @@ function vInk(ctx, t) { const m = ctx.measureText(t); return { l: m.actualBoundi
 function vText(ctx, t, cx, y, st, maxW, midY) {
   let size = st.s; const sp = st.sp === undefined ? -0.5 : st.sp;
   vSet(ctx, st.w, size, sp);
-  while (vInk(ctx, t).w > maxW && size > 18) vSet(ctx, st.w, --size, sp);
+  while (vInk(ctx, t).w > maxW && size > (st.min || 18)) vSet(ctx, st.w, --size, sp);
   const k = vInk(ctx, t);
   if (midY !== undefined) y = midY + (k.a - k.d) / 2;
   ctx.fillStyle = st.c; ctx.fillText(t, cx - (k.r - k.l) / 2, y);
@@ -548,6 +563,7 @@ function drawMonth(ctx, A, B, E) {
   const ev = { name: state.eName, dates: E, place: state.ePlace, time: state.eTime, day: '주일' };
   [...sv, ev].forEach(c => { c.time = `${c.day}  ${c.time}`; });
   const CW = 300, nameSt = vSame(ctx, sv.map(c => c.name), { w: 800, s: 34, c: C.ink }, CW);
+  nameSt.min = 10; nameWarn(ctx, CW);
   const timeSt = vSame(ctx, sv.map(c => c.time), { w: 800, s: 29 }, CW);
   const placeSt = vSame(ctx, sv.map(c => c.place), { w: 600, s: 25, c: C.ink2 }, CW);
   const col = (c, x, y, w, color, tc) => {
@@ -588,7 +604,7 @@ const WEEKLY = {
 let mode = 'month', wSaved = {};
 try { wSaved = JSON.parse(localStorage.getItem(WKEY) || '{}'); } catch (e) {}
 const wDates = { kit: null, meal: null };  // 날짜는 저장하지 않음: 열 때마다 다음 봉사일
-const week = id => Object.assign({}, WEEKLY[id], wSaved[id]);
+const week = id => { const p = Object.assign({}, WEEKLY[id], wSaved[id]); if (!String(p.title).trim()) p.title = WEEKLY[id].title; return p; };
 
 // 봉사일 찾기 (주·요일 규칙은 월간 안내의 봉사 ①·②와 같은 것을 씀). dir 1: from 이후, -1: from 이전
 function serviceDay(id, from, dir) {
@@ -649,7 +665,7 @@ function sizeCanvas(w, h) {
   const cv = $('cv');
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   $('preview').classList.toggle('wide', w > h);
-  $('cap').textContent = w > h ? `${w} × ${h} (교회 전광판 가로 16:9)` : `${w} × ${h} 고해상도 (카톡방 세로 4:5)`;
+  $('cap').textContent = w > h ? `사진을 누르면 보일 곳을 맞출 수 있어요 · ${w} × ${h} (전광판용)` : `${w} × ${h} 고해상도 (카톡방 세로 4:5)`;
   const ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0);
   return ctx;
 }
@@ -687,7 +703,7 @@ timeRows.forEach(r => {
     r.busy = false; showTimes();
   });
 });
-const leaveTimes = () => { const a = document.activeElement; if (a && a.type === 'time') a.blur(); };
+const leaveTimes = () => { const a = document.activeElement; if (a && (a.type === 'time' || a.classList.contains('name'))) a.blur(); };
 function draw() {
   showTimes(); tileBox = [];
   if (mode !== 'month') return drawWeek();
@@ -700,6 +716,14 @@ function draw() {
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, VW, VH);
   drawLogo(ctx, 100, 72, 36);
   drawMonth(ctx, A, B, E);
+}
+
+// 이름이 길어 글자가 많이 작아지면 알려 줌 (전광판에서 안 보임)
+function nameWarn(ctx, w) {
+  [['a', w], ['b', w], ['e', 600]].forEach(([k, max]) => {
+    vSet(ctx, 800, 28, -0.5);
+    $(k + 'NameWarn').textContent = vInk(ctx, state[k + 'Name']).w > max ? '이름이 길어서 포스터 글자가 작아졌어요. 조금 줄이면 더 잘 보여요.' : '';
+  });
 }
 
 // ---------- 이벤트 ----------
@@ -728,6 +752,16 @@ function showWeek() {
   $('weekLabel').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW[d.getDay()]})`;
   draw();
 }
+// 이름 칸을 비운 채 나가면 쓰던 이름으로 되돌림
+const lastName = {}; // 칸마다, 주간은 포스터마다 따로 기억
+document.querySelectorAll('.name').forEach(i => {
+  const key = () => i.dataset.w ? mode : i.id;
+  i.addEventListener('focus', () => { if (i.value.trim()) lastName[key()] = i.value; });
+  i.addEventListener('blur', () => {
+    if (i.value.trim() || document.activeElement === i) return; // 카톡에서 이름을 복사해 오는 동안에는 비워 둠
+    i.value = lastName[key()] || (i.dataset.w ? WEEKLY[mode].title : DEFAULTS[i.id]); i.dispatchEvent(new Event('input'));
+  });
+});
 function setMode(m) {
   leaveTimes(); timeRows.forEach(r => { r.busy = false; });
   mode = m;
@@ -844,7 +878,8 @@ function showPhotos(msg) {
     im.onclick = () => openFit(i);
     x.textContent = '✕'; x.setAttribute('aria-label', `사진 ${i + 1} 빼기`); x.onclick = () => { photos.splice(i, 1); changed(); };
     if (qrOn() && i >= QR_PHOTOS) d.className = 'out';
-    d.append(im, x); box.append(d);
+    const tip = document.createElement('span'); tip.textContent = '맞추기';
+    d.append(im, tip, x); box.append(d);
   });
   $('qrRow').hidden = !QR.length;
   $('photoTag').textContent = qrOn() ? '앞에서부터 ' + QR_PHOTOS + '장 · 정사각형 사진이 좋아요' : '10장이 가장 예뻐요 (최대 12장)';
@@ -907,6 +942,10 @@ function fitTo(px, py) { Object.assign(fit.p, { cx: px, cy: py, t: 1 }); drawFit
 }
 $('fitZoom').addEventListener('input', () => { const [x, y] = center(), p = fit.p; if (p.cx == null) { p.cx = x; p.cy = y; } p.z = p.m = +$('fitZoom').value; p.t = 0; drawFit(); });
 function closeFit() { $('fit').hidden = true; document.body.style.overflow = ''; fit = null; changed(); }
+// 사진을 두 번 톡톡 눌렀을 때 둘째 누름이 방금 뜬 창의 단추·막대에 닿지 않게
+['pointerdown', 'mousedown', 'touchstart', 'click'].forEach(t => $('fit').addEventListener(t, e => {
+  if (fit && e.isTrusted && Date.now() - fit.at < 400) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); }
+}, { capture: true, passive: false }));
 $('fitDone').onclick = closeFit;
 $('fitCancel').onclick = () => { Object.assign(fit.p, fit.old); closeFit(); };
 $('fitReset').onclick = () => { Object.assign(fit.p, { cx: undefined, cy: undefined, z: undefined, m: undefined, t: undefined }); drawFit(); };
@@ -915,9 +954,9 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && fit) $('fi
 const tileAt = e => {
   if (mode !== 'month') return -1;
   const r = poster.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * VW, y = (e.clientY - r.top) / r.height * VH;
-  return tileBox.findIndex((t, i) => t && photos[i] && x >= t[0] && x <= t[0] + t[2] && y >= t[1] && y <= t[1] + t[3]);
+  return tileBox.findIndex(t => t && x >= t[0] && x <= t[0] + t[2] && y >= t[1] && y <= t[1] + t[3]);
 };
-poster.addEventListener('click', e => { const i = tileAt(e); if (i >= 0) openFit(i); });
+poster.addEventListener('click', e => { const i = tileAt(e); if (i >= 0) photos[i] ? openFit(i) : $('photoFile').click(); });
 poster.addEventListener('mousemove', e => { poster.style.cursor = tileAt(e) >= 0 ? 'pointer' : ''; });
 $('photoBtn').onclick = () => $('photoFile').click();
 $('photoClear').onclick = () => { photos = []; changed(); };
@@ -955,7 +994,16 @@ $('logoClear').onclick = () => { state.logo = ''; logoImg = null; draw(); };
 const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 let installEvt = null;
 if (location.protocol === 'https:' && !inClaude && !standalone) {
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) {
+    // 새 버전이 오면: 방금 열어 아직 아무것도 안 눌렀으면 바로 바꾸고, 쓰는 중이면 단추로 알림
+    const had = !!navigator.serviceWorker.controller;
+    let touched = false, reg = null;
+    ['pointerdown', 'keydown'].forEach(t => window.addEventListener(t, () => { touched = true; }, true));
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (touched) $('freshBtn').hidden = false; else location.reload(); });
+    navigator.serviceWorker.addEventListener('message', e => { if (e.ports[0]) e.ports[0].postMessage('ok'); }); // 스스로 바뀔 줄 아는 판이라고 대답
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(x => { reg = x; }).catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && reg) reg.update().catch(() => {}); });
+  }
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; });
   window.addEventListener('appinstalled', () => { $('installBtn').hidden = true; });
   if (/iPhone|iPad|iPod/.test(navigator.userAgent)) $('iosHint').hidden = false;
@@ -965,6 +1013,8 @@ if (location.protocol === 'https:' && !inClaude && !standalone) {
     $('iosHint').hidden = false;
   }, 3000);
 }
+$('freshBtn').onclick = () => location.reload();
+$('ver').textContent = '버전 ' + VER;
 $('installBtn').onclick = async () => {
   if (!installEvt) return;
   installEvt.prompt();
