@@ -39,13 +39,17 @@ legend { font-size: 14.5px; font-weight: 700; padding-right: 8px; display: flex;
 legend i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
 h3 { font-size: 13.5px; margin: 14px 0 2px; color: #333; }
 label { display: block; font-size: 12.5px; color: #666; margin: 8px 0 4px; }
-input[type=text], input[type=number], input[type=date], select {
+input[type=text], input[type=number], input[type=date], input[type=time], select {
   width: 100%; padding: 9px 11px; border: 1px solid #ddd; border-radius: 9px;
   font: inherit; font-size: 14.5px; background: #fafaf8; color: #222;
 }
 input:focus, select:focus { outline: 2px solid #8ab2df; border-color: transparent; background: #fff; }
 .row { display: flex; gap: 8px; }
 .row > div { flex: 1; }
+.times { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.times > span { flex: none; font-size: 13px; color: #737373; }
+.times > input[type=time] { flex: 1; min-width: 0; margin: 0; }
+@media (max-width: 380px) { .times { gap: 5px; } .times > input[type=time] { padding-left: 6px; padding-right: 4px; } .times > input::-webkit-calendar-picker-indicator { margin: 0; width: 14px; } }
 .hint { font-size: 12px; color: #737373; margin-top: 4px; line-height: 1.5; }
 .warn { font-size: 12px; color: #c0504d; margin-top: 4px; }
 .btns { display: flex; gap: 8px; margin-top: 8px; }
@@ -62,6 +66,7 @@ canvas { width: min(540px, 100%); height: auto; border-radius: 6px; box-shadow: 
 .preview.wide canvas { width: 100%; }
 .photos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
 .photos div { position: relative; aspect-ratio: 1; }
+.photos .out { opacity: .35; }
 .photos img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; display: block; cursor: pointer; }
 .photos button { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: rgba(20,20,20,.72); color: #fff; font-size: 13px; line-height: 24px; }
 .cap { font-size: 12px; color: #666; text-align: center; margin-top: 10px; }
@@ -94,7 +99,7 @@ summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #444; paddi
   .preview, .preview.wide { flex: none; order: 2; position: static; background: #fff; padding: 4px 16px 14px; }
   .panel > .savebox { order: 4; border-radius: 0 0 16px 16px; padding-bottom: 20px; }
   canvas { width: 100%; }
-  input[type=text], input[type=number], input[type=date], select { font-size: 16px; }
+  input[type=text], input[type=number], input[type=date], input[type=time], select { font-size: 16px; }
 }
 </style>
 </head>
@@ -125,20 +130,24 @@ summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #444; paddi
    </div>
    <div class="body" id="weekBody" hidden>
     <fieldset>
-      <legend>봉사 날짜 <span class="tag">날짜가 바뀌면 직접 고르세요</span></legend>
+      <legend>날짜와 시간 <span class="tag">바뀐 것만 고치세요</span></legend>
       <input type="date" id="wDate" aria-label="봉사 날짜" style="margin-top:8px">
       <div class="hint">정해진 주(자립키트 첫째, 배식 넷째 토요일)의 다음 날짜가 자동으로 들어가요.</div>
+      <label>봉사 시간</label><div class="times" data-src="[data-w=time]"><span>시작</span><input type="time" aria-label="시작"><span>끝</span><input type="time" aria-label="끝"></div>
+      <div class="warn"></div>
+      <label>함께 출발 시간</label><div class="times" data-src="[data-w=go]"><input type="time" aria-label="출발"></div>
+      <div class="hint">시간은 이 포스터에만 적용되고, 다음에도 그대로 이어져요.</div>
     </fieldset>
     <details>
-      <summary>글자 고치기 (시간·장소·출발·준비물)</summary>
+      <summary>글자 고치기 (제목·장소·준비물)</summary>
       <label>제목</label><input type="text" data-w="title">
       <label>제목 아래 한 줄</label><input type="text" data-w="intro">
       <div class="row">
-        <div><label>봉사 시간</label><input type="text" data-w="time"></div>
+        <div><label>봉사 시간 (글자로)</label><input type="text" data-w="time"></div>
         <div><label>장소</label><input type="text" data-w="place"></div>
       </div>
       <div class="row">
-        <div><label>출발 시간</label><input type="text" data-w="go"></div>
+        <div><label>출발 시간 (글자로)</label><input type="text" data-w="go"></div>
         <div><label>출발 장소</label><input type="text" data-w="goPlace"></div>
       </div>
       <div class="row">
@@ -152,31 +161,39 @@ summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #444; paddi
    </div>
    <div class="body" id="monthBody">
     <fieldset>
-      <legend>이번 달 날짜 <span class="tag">쉬는 날이 있으면 직접 고치세요</span></legend>
+      <legend>날짜와 시간 <span class="tag">바뀐 것만 고치세요</span></legend>
       <label><i class="dot" style="background:#bfca6c"></i><span id="aLbl">봉사 ①</span></label><input type="text" id="aDates">
       <div class="warn" id="aWarn"></div>
+      <div class="times" data-src="#aTime"><span>시작</span><input type="time" aria-label="시작"><span>끝</span><input type="time" aria-label="끝"></div>
+      <div class="warn"></div>
       <label><i class="dot" style="background:#bfca6c"></i><span id="bLbl">봉사 ②</span></label><input type="text" id="bDates">
       <div class="warn" id="bWarn"></div>
+      <div class="times" data-src="#bTime"><span>시작</span><input type="time" aria-label="시작"><span>끝</span><input type="time" aria-label="끝"></div>
+      <div class="warn"></div>
       <label><i class="dot" style="background:#8ab2df"></i><span id="eLbl">전도</span></label><input type="text" id="eDates">
       <div class="warn" id="eWarn"></div>
+      <div class="times" data-src="#eTime"><span>1차</span><input type="time" aria-label="1차"><span>2차</span><input type="time" aria-label="2차"></div>
+      <div class="warn"></div>
+      <div class="hint">시간은 바꾸면 다음 달에도 그대로 이어져요.</div>
       <label>봉사 안내 한 줄 (예: * 1월 2일은 쉽니다 — 비우면 안 나옴)</label><input type="text" id="sNote">
       <label>전도 안내 한 줄 (비우면 안 나옴)</label><input type="text" id="eNote">
       <button class="ghost small" id="reauto" style="margin-top:10px;width:100%">날짜를 규칙대로 다시 채우기</button>
     </fieldset>
 
     <fieldset>
-      <legend>사진 <span class="tag">10장이 가장 예뻐요 (최대 12장)</span></legend>
+      <legend>사진 <span class="tag" id="photoTag"></span></legend>
       <div class="btns">
         <button class="ghost small" id="photoBtn">사진 고르기</button>
         <button class="ghost small" id="photoClear">모두 빼기</button>
       </div>
+      <label class="check" id="qrRow"><input type="checkbox" id="qr"> 신청 QR 넣기</label>
       <input type="file" id="photoFile" accept="image/*" multiple hidden>
       <div class="photos" id="photoList"></div>
       <div class="hint" id="photoHint"></div>
     </fieldset>
 
     <details>
-      <summary>고정 내용 고치기 (이름·장소·시간·규칙·로고)</summary>
+      <summary>고정 내용 고치기 (이름·장소·규칙·로고)</summary>
 
       <fieldset>
         <legend>제목</legend>
@@ -192,7 +209,7 @@ summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #444; paddi
           <div><label>요일</label><select id="aDow"></select></div>
         </div>
         <label>장소</label><input type="text" id="aPlace">
-        <label>시간</label><input type="text" id="aTime">
+        <label>시간 (글자로)</label><input type="text" id="aTime">
       </fieldset>
 
       <fieldset>
@@ -203,7 +220,7 @@ summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #444; paddi
           <div><label>요일</label><select id="bDow"></select></div>
         </div>
         <label>장소</label><input type="text" id="bPlace">
-        <label>시간</label><input type="text" id="bTime">
+        <label>시간 (글자로)</label><input type="text" id="bTime">
       </fieldset>
 
       <fieldset>
@@ -213,7 +230,7 @@ summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #444; paddi
         <div class="hint">이 날부터 2주 간격으로 그 달 주일을 찾아 줍니다.</div>
         <label>이름</label><input type="text" id="eName">
         <label>설명 (맨 아랫줄)</label><input type="text" id="ePlace">
-        <label>시간</label><input type="text" id="eTime">
+        <label>시간 (글자로)</label><input type="text" id="eTime">
       </fieldset>
 
       <fieldset>
@@ -280,7 +297,7 @@ const DEFAULTS = {
   eNote: '',
   foot1: '빛과 소금 동아리  |  봉사 & 전도',
   foot2: '셀 리더에게 문의주세요',
-  bold: true,
+  bold: true, qr: true,
   logo: ''
 };
 
@@ -299,6 +316,10 @@ Object.keys(OLD).forEach(k => { if (saved[k] === OLD[k]) saved[k] = DEFAULTS[k];
 let state = Object.assign({}, DEFAULTS, saved);
 let logoImg = null;
 let photos = [];
+// 신청 설문지 QR (한 줄 = 가로 한 줄, 1 = 검은 칸). 주소가 바뀌면 이 두 줄만 바꿈
+let QR_URL = 'https://forms.gle/dKGHEUZnstKW7yWJ8';
+let QR = ['11111110100010011010101111111','10000010101110110110101000001','10111010001011110011001011101','10111010100100000001001011101','10111010010011000110001011101','10000010001110101011101000001','11111110101010101010101111111','00000000100001100111000000000','10110111000101110011001001011','11101001100110000100101110001','01100010010100100000000000110','11101000011001111000010110001','00000110011000000101010001100','01110100011101001000001000111','11011010011110100111010010111','10001100100111001010111010010','11000011111100001010110011010','00000001001101000010100101110','10110011001100011110100100100','00000000110010000111011010100','11111110101001010110111111100','00000000101101101000100011111','11111110111101001111101011010','10000010101110010001100011010','10111010000000111000111110110','10111010111111110001110111001','10111010101010000100000100101','10000010011111101000101001010','11111110110110101111100000010'];
+const qrOn = () => state.qr && QR.length > 0, QR_PHOTOS = 9;
 
 // ---------- 날짜 규칙 ----------
 function nthWeekday(y, m, nth, dow) {
@@ -341,14 +362,14 @@ function initSelects() {
   ['aDow','bDow'].forEach(id => $(id).innerHTML = DOW.map((t, i) => `<option value="${i}">${t}요일</option>`).join(''));
 }
 function loadForm() {
-  $('bold').checked = !!state.bold;
+  $('bold').checked = !!state.bold; $('qr').checked = !!state.qr;
   textFields.concat(selFields).forEach(f => { if (state[f] !== undefined) $(f).value = state[f]; });
   if (state.aDates === undefined) autoDates();
   if (state.logo) { logoImg = new Image(); logoImg.onload = draw; logoImg.src = state.logo; }
 }
 function readForm() {
   textFields.concat(selFields).forEach(f => state[f] = $(f).value);
-  state.bold = $('bold').checked;
+  state.bold = $('bold').checked; state.qr = $('qr').checked;
   state.year = parseInt(state.year) || DEFAULTS.year;
   state.month = Math.min(12, Math.max(1, parseInt(state.month) || 1));
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
@@ -426,22 +447,49 @@ function photoTiles(n) {
   const q = QUADS[n];
   return q.length === 1 ? split(0, 0, 2, q[0]) : [].concat(...q.map((k, i) => split((i % 2) * 2, i > 1 ? 2 : 0, 1, k)));
 }
+// 사진 한 칸 (사진이 없으면 자리 표시)
+function drawTile(ctx, i, x, y, w, h) {
+  const p = photos[i];
+  ctx.save(); roundRect(ctx, x, y, w, h, 12); ctx.clip();
+  if (p) {
+    const k = Math.max(w / p.img.width, h / p.img.height), sw = w / k, sh = h / k;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(p.img, (p.img.width - sw) * p.fx, (p.img.height - sh) * p.fy, sw, sh, x, y, w, h);
+  } else {
+    ctx.fillStyle = ['#e4e9c4', '#d3e1f2'][(i + (i > 4)) % 2]; ctx.fillRect(x, y, w, h);
+    vText(ctx, '사진', x + w / 2, 0, { w: 700, s: 26, c: '#8d8d84' }, w, y + h / 2);
+  }
+  ctx.restore();
+}
+// QR 칸이 있는 사진 블록: 4x4 정사각 칸. 큰 사진 1장(2x2) + 작은 사진 8장 + 오른쪽 아래 QR(2x2)
+// 사진이 대부분 정사각형이라 9장·6장·3장이면 모든 칸이 정사각형
+function drawPhotosQR(ctx, X, Y, S) {
+  X = Math.round(X); Y = Math.round(Y);
+  const pad = 14, g = 8, x0 = X + pad, y0 = Y + pad, W = Math.round(S) - pad * 2, u = (W + g) / 4, box = u * 2 - g;
+  ctx.fillStyle = '#fff'; roundRect(ctx, X, Y, S, S, 22); ctx.fill();
+  const n = photos.length ? Math.min(QR_PHOTOS, photos.length) : QR_PHOTOS;
+  // 2x2 묶음 하나를 사진 k장으로 채우기
+  const fill = (x, y, k) => k === 1 ? [[x, y, 2, 2]] : k === 2 ? [[x, y, 2, 1], [x, y + 1, 2, 1]]
+    : k === 3 ? [[x, y, 2, 1], [x, y + 1, 1, 1], [x + 1, y + 1, 1, 1]] : [[x, y, 1, 1], [x + 1, y, 1, 1], [x, y + 1, 1, 1], [x + 1, y + 1, 1, 1]];
+  const one = n === 1; // 1장이면 위 전체가 사진, QR은 아래 가운데
+  const two = { 3: [1, 1], 4: [1, 2], 5: [1, 3], 6: [1, 4], 7: [3, 3], 8: [4, 3], 9: [4, 4] }[n];
+  const tiles = two ? [[0, 0, 2, 2], ...fill(2, 0, two[0]), ...fill(0, 2, two[1])] : one ? [[0, 0, 4, 2]] : [[0, 0, 4, 2], [0, 2, 2, 2]];
+  tiles.forEach(([x, y, w, h], i) => drawTile(ctx, i, x0 + x * u, y0 + y * u, w * u - g, h * u - g));
+  // QR 한 칸은 딱 떨어지는 픽셀, 둘레 흰 여백은 4칸(QR 규격. 아래쪽은 카드 여백까지 합쳐서)
+  const cell = Math.floor((box - 34 + pad) / (QR.length + 8)), q = cell * QR.length, quiet = cell * 4;
+  const head = Math.min(48, Math.round(box + pad - q - quiet * 2));
+  const x1 = one ? x0 : x0 + u * 2, y1 = y0 + u * 2, tw = one ? W : box;
+  const qx = Math.round(x1 + (tw - q) / 2), qy = Math.round(y1 + head + (box + pad - head - q) / 2);
+  ctx.fillStyle = C.green; roundRect(ctx, x1, y1, tw, head, 12); ctx.fill();
+  vText(ctx, 'QR 찍고 신청하기', x1 + tw / 2, 0, { w: 800, s: Math.min(32, head - 10), c: C.ink }, tw - 24, y1 + head / 2);
+  ctx.fillStyle = '#000';
+  QR.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '1') ctx.fillRect(qx + i * cell, qy + j * cell, cell, cell); });
+}
 function drawPhotos(ctx, X, Y, S) {
+  if (qrOn()) return drawPhotosQR(ctx, X, Y, S);
   const pad = 14, gap = 8, n = photos.length || 10, u = (S - pad * 2 + gap) / 4;
   ctx.fillStyle = '#fff'; roundRect(ctx, X, Y, S, S, 22); ctx.fill();
-  photoTiles(n).forEach(([tx, ty, tw, th], i) => {
-    const x = X + pad + tx * u, y = Y + pad + ty * u, w = tw * u - gap, h = th * u - gap, p = photos[i];
-    ctx.save(); roundRect(ctx, x, y, w, h, 12); ctx.clip();
-    if (p) {
-      const k = Math.max(w / p.img.width, h / p.img.height), sw = w / k, sh = h / k;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(p.img, (p.img.width - sw) * p.fx, (p.img.height - sh) * p.fy, sw, sh, x, y, w, h);
-    } else {
-      ctx.fillStyle = ['#e4e9c4', '#d3e1f2'][(i + (i > 4)) % 2]; ctx.fillRect(x, y, w, h);
-      vText(ctx, '사진', x + w / 2, 0, { w: 700, s: 26, c: '#8d8d84' }, w, y + h / 2);
-    }
-    ctx.restore();
-  });
+  photoTiles(n).forEach(([tx, ty, tw, th], i) => drawTile(ctx, i, X + pad + tx * u, Y + pad + ty * u, tw * u - gap, th * u - gap));
 }
 // 왼쪽 절반 = 기존 세로형, 오른쪽 절반 = 사진 블록 + 아래 문구
 function drawMonth(ctx, A, B, E) {
@@ -487,7 +535,7 @@ function drawMonth(ctx, A, B, E) {
   // 오른쪽: 사진을 한가운데 두고 위아래로 문구 한 줄씩
   const top = state.foot1.trim(), lines = [{ t: state.sNote.trim(), c: C.greenText }, { t: state.eNote.trim(), c: C.blueText }, { t: state.foot2.trim(), c: C.greenText }].filter(l => l.t);
   const topH = top ? 54 : 0, botH = lines.length ? 54 + (lines.length - 1) * 42 : 0;
-  const S = Math.min(650, 770 - topH - botH), y0 = (VH - topH - S - botH) / 2 + topH;
+  const S = qrOn() ? Math.min(680, 790 - topH - botH) : Math.min(650, 770 - topH - botH), y0 = (VH - topH - S - botH) / 2 + topH;
   if (top) vText(ctx, top, RX, 0, { w: 800, s: 30, c: C.ink }, 700, y0 - 38);
   drawPhotos(ctx, RX - S / 2, y0, S);
   lines.forEach((l, i) => vText(ctx, l.t, RX, 0, { w: 700, s: 28, c: l.c }, 700, y0 + S + 38 + i * 42));
@@ -572,7 +620,43 @@ function sizeCanvas(w, h) {
   const ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0);
   return ctx;
 }
+// 시계로 고르는 시간 칸. 포스터에 쓰는 글자(예: 10:00 ~ 12:00)는 원래 글자 칸에 그대로 둠
+const timeRows = [...document.querySelectorAll('.times')].map(el => ({ el, src: document.querySelector(el.dataset.src), pick: [...el.querySelectorAll('input')], busy: false }));
+const CLOCK = /\d{1,2}:\d{2}/g;
+const clocks = t => /오전|오후|\d\s*시/.test(t) ? [] : t.match(CLOCK) || []; // '오후 2시'처럼 직접 쓴 글자는 시계로 읽지 않음
+function showTimes() {
+  timeRows.forEach(r => {
+    if (r.busy) return; // 고르는 중인 줄은 건드리지 않음
+    const t = clocks(r.src.value).map(x => x.padStart(5, '0'));
+    r.pick.forEach((i, k) => { if (i.value !== (t[k] || '')) i.value = t[k] || ''; });
+    if (r.pick[1]) r.el.nextElementSibling.textContent = t[1] && t[1] <= t[0] ? '뒤 시간이 앞 시간보다 빨라요' : '';
+  });
+}
+function writeTimes(r, text) { r.busy = false; r.src.value = text; r.src.dispatchEvent(new Event('input')); }
+timeRows.forEach(r => {
+  const val = () => r.pick.map(p => p.value.replace(/^0/, ''));
+  r.el.addEventListener('input', () => {
+    const v = val(), old = r.src.value;
+    r.busy = true;
+    if (v.some(x => !x)) return; // 한 칸이 비어 있는 동안에는 포스터 글자를 그대로 둠
+    let k = 0;
+    const text = clocks(old).length === v.length ? old.replace(CLOCK, () => v[k++]) // 시각만 바꾸고 나머지 글자는 그대로
+      : v.length < 2 ? v[0] : r.el.dataset.src === '#eTime' ? `1차 ${v[0]}   2차 ${v[1]}` : v.join(' ~ ');
+    r.src.value = text; r.src.dispatchEvent(new Event('input'));
+    if (r.pick[1]) r.el.nextElementSibling.textContent = r.pick[1].value <= r.pick[0].value ? '뒤 시간이 앞 시간보다 빨라요' : '';
+  });
+  // 줄을 떠날 때: 앞 시간만 있으면 그 시각 하나만 쓰고, 앞이 비었으면 원래 시간으로 되돌림
+  r.el.addEventListener('focusout', e => {
+    if (!r.busy || r.el.contains(e.relatedTarget)) return;
+    const v = val();
+    if (v[0] && v[1] === '') return writeTimes(r, v[0]);
+    if (!v[0] && v[1] && !clocks(r.src.value).length) { r.el.nextElementSibling.textContent = '앞 시간도 골라 주세요'; return; }
+    r.busy = false; showTimes();
+  });
+});
+const leaveTimes = () => { const a = document.activeElement; if (a && a.type === 'time') a.blur(); };
 function draw() {
+  showTimes();
   if (mode !== 'month') return drawWeek();
   readForm();
   const ctx = sizeCanvas(VW, VH);
@@ -592,6 +676,7 @@ textFields.forEach(f => $(f).addEventListener('input', draw));
 ['year','month','eAnchor'].forEach(f => $(f).addEventListener('input', () => { autoDates(); draw(); }));
 selFields.forEach(f => $(f).addEventListener('change', () => { autoDates(); draw(); }));
 function moveMonth(step) {
+  leaveTimes();
   let y = parseInt($('year').value), m = parseInt($('month').value) + step;
   if (m > 12) { m = 1; y++; }
   if (m < 1) { m = 12; y--; }
@@ -611,6 +696,7 @@ function showWeek() {
   draw();
 }
 function setMode(m) {
+  leaveTimes(); timeRows.forEach(r => { r.busy = false; });
   mode = m;
   const wk = m !== 'month';
   document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
@@ -656,6 +742,7 @@ if (inClaude) window.claude.use('downloads').then(d => { downloads = d; }).catch
 const fileName = () => mode === 'month' ? `빛과소금-봉사전도-${state.year}-${String(state.month).padStart(2, '0')}.png`
   : `빛과소금-${mode === 'kit' ? '자립키트' : '배식'}-${ymd(wDates[mode])}.png`;
 $('save').onclick = () => {
+  leaveTimes();
   draw();
   const empty = mode === 'month' && !photos.length ? ' · 사진 칸이 비어 있어요. 위에서 사진을 골라 주세요' : '';
   $('savedMsg').textContent = empty.slice(3);
@@ -723,8 +810,11 @@ function showPhotos(msg) {
     im.src = p.src; im.alt = `사진 ${i + 1}`; im.title = '누르면 맨 앞(큰 칸)으로';
     im.onclick = () => { photos.unshift(photos.splice(i, 1)[0]); changed(); };
     x.textContent = '✕'; x.setAttribute('aria-label', `사진 ${i + 1} 빼기`); x.onclick = () => { photos.splice(i, 1); changed(); };
+    if (qrOn() && i >= QR_PHOTOS) d.className = 'out';
     d.append(im, x); box.append(d);
   });
+  $('qrRow').hidden = !QR.length;
+  $('photoTag').textContent = qrOn() ? '앞에서부터 ' + QR_PHOTOS + '장 · 정사각형 사진이 좋아요' : '10장이 가장 예뻐요 (최대 12장)';
   $('photoHint').textContent = msg || (photos.length ? '사진을 누르면 맨 앞 큰 칸으로 가고, ✕를 누르면 빠져요. 사진은 이 기기에만 저장돼요.' : '아직 사진이 없어요. 여러 장을 한 번에 고를 수 있고, 사진은 이 기기에만 저장돼요.');
   draw();
 }
@@ -768,6 +858,7 @@ $('logoFile').onchange = e => {
   r.readAsDataURL(file);
 };
 $('bold').addEventListener('change', draw);
+$('qr').addEventListener('change', () => { draw(); showPhotos(); });
 $('logoClear').onclick = () => { state.logo = ''; logoImg = null; draw(); };
 
 // 앱 설치 (공개 웹 주소에서만): 크롬은 설치 버튼, 아이폰은 안내 문구
